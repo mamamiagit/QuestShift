@@ -85,6 +85,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test launcher Java detection with Windows PowerShell 5.1
+        shell: powershell
+        run: .\tests\LauncherJava.Tests.ps1
       - name: Run startup and dependency smoke test
         shell: powershell
         run: |
@@ -135,6 +138,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Test launcher Java detection with PowerShell 7
+        shell: pwsh
+        run: .\tests\LauncherJava.Tests.ps1
       - name: Run startup and dependency smoke test
         shell: pwsh
         run: |
