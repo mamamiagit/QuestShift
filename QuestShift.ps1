@@ -307,10 +307,22 @@ function Initialize-ApktoolFramework {
     $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, 'if', '-p', $script:Framework, $frameworkApk)
     Write-Log ("      Apktool framework import exit code: {0}" -f $r.Code)
     if ($r.Text) { Write-Log $r.Text }
-    $cachedFrameworks = @(Get-ChildItem -LiteralPath $script:Framework -File -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    $cachedFrameworkFiles = @(Get-ChildItem -LiteralPath $script:Framework -File -ErrorAction SilentlyContinue)
+    $cachedFrameworks = @($cachedFrameworkFiles | ForEach-Object { $_.Name })
     Write-Log ("      Apktool framework cache: " + ($cachedFrameworks -join ', '))
     if ($r.Code -ne 0) { throw "Could not install Android framework resources for Apktool.`n$(Get-Tail $r)" }
-    if (-not ($cachedFrameworks -contains '1.apk')) { throw 'Apktool did not create framework cache entry 1.apk.' }
+    $cachedFramework = Join-Path $script:Framework '1.apk'
+    if (-not (Test-Path -LiteralPath $cachedFramework -PathType Leaf)) { throw 'Apktool did not create framework cache entry 1.apk.' }
+    Write-Log ("      Cached framework size: {0} bytes" -f (Get-Item -LiteralPath $cachedFramework).Length)
+    if ($env:ANDROID_HOME) {
+        $aapt = Join-Path $env:ANDROID_HOME 'build-tools\35.0.0\aapt.exe'
+        if (Test-Path -LiteralPath $aapt -PathType Leaf) {
+            $resourceCheck = Invoke-Native $aapt @('dump', 'resources', $cachedFramework)
+            if ($resourceCheck.Code -ne 0) { throw "Cached framework resource table is unreadable.`n$(Get-Tail $resourceCheck)" }
+            $foundAttrs = @($resourceCheck.Lines | Where-Object { $_ -match 'android:attr/(compileSdkVersion|versionCode|minSdkVersion|label)' })
+            Write-Log ("      Cached framework manifest attributes: " + ($foundAttrs -join ' | '))
+        }
+    }
 }
 
 # Decode only the manifest/resources and report what the APK really contains.
