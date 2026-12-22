@@ -57,17 +57,10 @@ jobs:
             }
             Write-Host ($file + ': PowerShell 7 parser OK')
           }
-  windows-runtime-smoke:
-    name: Windows runtime smoke (${{ matrix.edition }})
+
+  windows-runtime-powershell-51:
+    name: Windows runtime smoke (powershell-51)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - edition: Windows PowerShell 5.1
-            shell: powershell
-          - edition: PowerShell 7
-            shell: pwsh
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 17 JDK
@@ -75,32 +68,56 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Run Windows startup and dependency smoke test
-        shell: ${{ matrix.shell }}
+      - name: Run startup and dependency smoke test
+        shell: powershell
         run: |
           $scriptPath = (Resolve-Path .\Rename-QuestApk.ps1).Path
           $probe = Join-Path $env:TEMP ('qar-missing-folder-' + [guid]::NewGuid().ToString('N'))
           $args = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $probe
-          $engine = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
+          $engine = 'powershell.exe'
           $process = Start-Process -FilePath $engine -ArgumentList $args -Wait -PassThru
           if ($process.ExitCode -ne 1) {
             throw "Expected controlled missing-folder exit code 1, got $($process.ExitCode)."
           }
-
           $logRoot = Join-Path $env:LOCALAPPDATA 'QuestApkRenamer\logs'
-          $log = Get-ChildItem -LiteralPath $logRoot -Filter 'run_*.log' -File |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $log = Get-ChildItem -LiteralPath $logRoot -Filter 'run_*.log' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $log) { throw 'The application did not create its expected Windows log file.' }
           $logText = Get-Content -LiteralPath $log.FullName -Raw
-          if ($logText -notmatch 'Folder not found:') {
-            throw 'The application did not reach the expected folder-validation step. Check the log artifact.'
-          }
-
+          if ($logText -notmatch 'Folder not found:') { throw 'The app did not reach folder validation. Check the log.' }
           foreach ($file in @('apktool_3.0.3.jar', 'uber-apk-signer-1.3.0.jar')) {
             $path = Join-Path $env:LOCALAPPDATA ('QuestApkRenamer\tools\' + $file)
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-              throw "Expected verified dependency was not present: $file"
-            }
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing dependency: $file" }
           }
-          Write-Host "Windows runtime smoke test passed under $($PSVersionTable.PSVersion)."
-          Write-Host "Reached expected validation failure and created log: $($log.FullName)"
+          Write-Host 'Windows runtime smoke test passed.'
+
+  windows-runtime-powershell-7:
+    name: Windows runtime smoke (powershell-7)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17 JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run startup and dependency smoke test
+        shell: pwsh
+        run: |
+          $scriptPath = (Resolve-Path .\Rename-QuestApk.ps1).Path
+          $probe = Join-Path $env:TEMP ('qar-missing-folder-' + [guid]::NewGuid().ToString('N'))
+          $args = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $probe
+          $engine = 'pwsh.exe'
+          $process = Start-Process -FilePath $engine -ArgumentList $args -Wait -PassThru
+          if ($process.ExitCode -ne 1) {
+            throw "Expected controlled missing-folder exit code 1, got $($process.ExitCode)."
+          }
+          $logRoot = Join-Path $env:LOCALAPPDATA 'QuestApkRenamer\logs'
+          $log = Get-ChildItem -LiteralPath $logRoot -Filter 'run_*.log' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $log) { throw 'The application did not create its expected Windows log file.' }
+          $logText = Get-Content -LiteralPath $log.FullName -Raw
+          if ($logText -notmatch 'Folder not found:') { throw 'The app did not reach folder validation. Check the log.' }
+          foreach ($file in @('apktool_3.0.3.jar', 'uber-apk-signer-1.3.0.jar')) {
+            $path = Join-Path $env:LOCALAPPDATA ('QuestApkRenamer\tools\' + $file)
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing dependency: $file" }
+          }
+          Write-Host 'Windows runtime smoke test passed.'
