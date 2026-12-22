@@ -8,6 +8,7 @@ on:
     paths:
       - 'QuestShift.ps1'
       - 'QuestShift-Launcher.ps1'
+      - 'tests/**'
       - '.github/workflows/powershell-validation.yml'
       - 'tests/**'
   pull_request:
@@ -72,6 +73,37 @@ jobs:
       - name: Run package rewrite regression tests with PowerShell 7
         shell: pwsh
         run: .\tests\PackageRewrite.Tests.ps1
+
+  linux-powershell-7:
+    name: Linux PowerShell 7 validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Java 17 JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Parse app and launcher with PowerShell 7
+        shell: pwsh
+        run: |
+          foreach ($file in @('QuestShift.ps1', 'QuestShift-Launcher.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) { throw "$file parse failed: $($errors -join '; ')" }
+            Write-Host "$file parser OK"
+          }
+      - name: Run package rewrite regression tests
+        shell: pwsh
+        run: ./tests/PackageRewrite.Tests.ps1
+      - name: Run launcher Java detection tests
+        shell: pwsh
+        run: ./tests/LauncherJava.Tests.ps1
 
   windows-runtime-powershell-51:
     name: Windows runtime smoke (powershell-51)
