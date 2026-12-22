@@ -160,6 +160,10 @@ Windows GitHub Actions tests run under both Windows PowerShell 5.1 and PowerShel
 > [!NOTE]
 > The Windows tests are startup and dependency checks, not a full APK rebuild or physical-headset test. The Windows folder picker and winget installation flow, ADB installation and OBB transfer, and full APK rebuilding and signing on Windows have not yet been verified. The functional tests were run with PowerShell 7.4 on Linux. These results do not guarantee that every game can be renamed or will launch.
 
+## Manual QA guide
+
+A step-by-step checklist for the remaining Windows and physical-headset tests is available in [MANUAL-QA-TEST-GUIDE.md](MANUAL-QA-TEST-GUIDE.md). It covers the folder picker, Java/winget setup, real APK rebuilding and signing, OBB integrity, ADB installation, headset hash checks, and launch testing.
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text.
