@@ -259,11 +259,18 @@ Test package IDs:
 - First launch test: `com.questshift.jobsimulator`.
 - Full direct-extraction installation test: `com.questshift.jobsimulator.installtest`.
 
-Limitations and remaining checks:
-- The controller's menu button was broken, preventing completion of the tutorial. Tutorial completion, normal gameplay, save behavior, permissions, and later-session relaunch behavior remain BLOCKED / NOT RUN.
+Follow-up gameplay and persistence results:
+- PASS: The renamed app launched a job and gameplay could be entered.
+- PASS: Progress remained available after the app was exited normally and reopened.
+- PASS: Progress remained available after a full Quest 2 headset restart and reopening the renamed app.
+- PASS: The original Job Simulator installation remained installed and its data was not overwritten by the renamed installation.
+- BLOCKED in the initial launch session: the controller's Menu button was not working, so completion of the tutorial was not verified in that session. Later job-launch and save-persistence checks were completed separately.
+- NOT RUN: uninstall/reinstall persistence, cloud-save behavior, and long-term save reliability.
+
+Data and coverage limitations:
 - No public OBB or Android/data folder was found. Private app data under `/data/user/0` was not accessible through normal ADB, so this test does not prove that all app assets are contained in the APK.
 - OBB transfer integrity was not exercised because this app exposed no public OBB files.
-- The successful launch validates this specific app and headset combination. It does not establish compatibility with every Quest app.
+- This validates the tested Job Simulator version and Quest 2 combination only. It does not establish compatibility with every Quest app.
 
 Relevant local log from the complete build-and-install run:
 `run_20261222_133728_924_ec459c91.log` (stored on the test PC, not included in the repository).
