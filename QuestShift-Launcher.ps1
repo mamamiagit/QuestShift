@@ -72,7 +72,7 @@ try {
     $download = [IO.File]::ReadAllText($tempPath)
     if ($download.Length -lt 1000 -or
         $download -notmatch '(?m)^\[CmdletBinding\(\)\]' -or
-        $download -notmatch 'Quest APK package renamer') {
+        $download -notmatch 'QuestShift APK package renamer') {
         throw 'The downloaded file did not look like the expected QuestShift script.'
     }
 
