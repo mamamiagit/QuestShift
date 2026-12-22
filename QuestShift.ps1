@@ -303,11 +303,11 @@ function Get-InstalledPackageSource {
     $obbCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'ls', '-la', $remoteObb)
     if ($obbCheck.Code -eq 0) {
         Write-Log '      Public OBB folder found. Copying it from the Quest...'
-        $pullObb = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $remoteObb, $Destination)
+        $localObb = Join-Path $Destination $PackageId
+        $pullObb = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $remoteObb, $localObb)
         if ($pullObb.Code -ne 0) {
             throw "The app has a public OBB folder, but QuestShift could not copy it. Unlock the headset and retry. $($pullObb.Text)"
         }
-        $localObb = Join-Path $Destination $PackageId
         if (Test-Path -LiteralPath $localObb -PathType Container) {
             $obbCount = @(Get-ChildItem -LiteralPath $localObb -Recurse -File -Filter '*.obb').Count
             Write-Log "      Retrieved $obbCount OBB file(s)." 'Green'
