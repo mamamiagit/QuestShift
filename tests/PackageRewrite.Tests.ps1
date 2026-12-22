@@ -20,7 +20,7 @@ if ($parseErrors.Count -gt 0) {
     throw "QuestShift.ps1 contains parse errors: $($parseErrors -join '; ')"
 }
 
-$requiredFunctions = @('Test-IsClassName', 'Convert-PackageText', 'Update-Manifest')
+$requiredFunctions = @('Test-IsClassName', 'Convert-PackageText', 'Update-Manifest', 'Test-PackagePathCompatibility')
 foreach ($functionName in $requiredFunctions) {
     $node = $ast.Find({
         param($candidate)
@@ -30,6 +30,12 @@ foreach ($functionName in $requiredFunctions) {
     if (-not $node) { throw "Could not find function $functionName in QuestShift.ps1." }
     Invoke-Expression $node.Extent.Text
 }
+
+Assert-Equal 'Full mode allows a separate package namespace' 'True' ([string](Test-PackagePathCompatibility 'com.old.game' 'org.new.game' 'Full'))
+Assert-Equal 'Full mode rejects a child package namespace' 'False' ([string](Test-PackagePathCompatibility 'com.old.game' 'com.old.game.child' 'Full'))
+Assert-Equal 'Full mode rejects a parent package namespace' 'False' ([string](Test-PackagePathCompatibility 'com.old.game' 'com.old' 'Full'))
+Assert-Equal 'ApplicationId mode permits parent-child package names' 'True' ([string](Test-PackagePathCompatibility 'com.old.game' 'com.old' 'ApplicationId'))
+Assert-Equal 'Manifest mode permits parent-child package names' 'True' ([string](Test-PackagePathCompatibility 'com.old.game' 'com.old.game.child' 'Manifest'))
 
 $classes = New-Object 'System.Collections.Generic.HashSet[string]'
 [void]$classes.Add('com.old.game.MainActivity')
