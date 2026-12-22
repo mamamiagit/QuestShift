@@ -45,9 +45,11 @@ jobs:
           "ANDROID_HOME=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "$latest\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           $sdkmanager = Join-Path $latest 'bin\sdkmanager.bat'
-          1..20 | ForEach-Object { 'y' } | & $sdkmanager --licenses
+          $licenseInput = Join-Path $env:RUNNER_TEMP 'android-sdk-licenses.txt'
+          1..40 | ForEach-Object { 'y' } | Set-Content -LiteralPath $licenseInput -Encoding ascii
+          & cmd.exe /d /c "`"$sdkmanager`" --sdk_root=`"$sdkRoot`" --licenses < `"$licenseInput`""
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK license acceptance failed.' }
-          & $sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          & $sdkmanager "--sdk_root=$sdkRoot" 'platforms;android-35' 'build-tools;35.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK build-tools installation failed.' }
           $frameworkApk = Join-Path $sdkRoot 'platforms\android-35\data\res\framework-res.apk'
           if (-not (Test-Path -LiteralPath $frameworkApk -PathType Leaf)) {
