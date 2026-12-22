@@ -4,9 +4,9 @@ Changes an APK's package ID, renames its OBB folder, and installs both on a Meta
 
 **Test status:** The current script has passed local functional tests reported by the maintainer using a small test APK, the real Apktool and uber-apk-signer, and a simulated headset. These tests covered package-ID changes, Java package relocation in Full mode, preserving Java class names in ApplicationId mode, OBB renaming and byte-for-byte preservation, multiple APK selection, invalid package IDs, native-code warnings, recovery from unauthorized ADB and interrupted transfers, and clear reporting of signature-mismatch install failures.
 
-Those tests were run with PowerShell 7.4 on Linux. They do **not** establish Windows compatibility or prove that a renamed commercial game will launch on a real Quest.
+Those functional tests were run with PowerShell 7.4 on Linux. A separate GitHub Actions Windows smoke test has now passed under both Windows PowerShell 5.1 and PowerShell 7. It installs Java 17, runs the script on a Windows runner, verifies the pinned Apktool and signer downloads, confirms a Windows log is written, and checks that the script reaches the expected folder-validation error. This is a startup and dependency smoke test, not a full APK rebuild or headset test.
 
-**Not yet verified:** Windows PowerShell 5.1, the Windows folder picker, automatic Java/ADB discovery on Windows, the platform-tools download, ADB push with Windows paths, and real-game startup on a physical Quest. A GitHub Actions workflow now checks PowerShell parser compatibility on Windows PowerShell 5.1 and PowerShell 7. It does not replace the outstanding end-to-end tests.
+**Not yet verified:** the Windows folder picker, launcher-side Java detection and winget installation, ADB discovery and platform-tools download on Windows, ADB push with Windows paths, full APK decode/rebuild/signing on Windows, and real-game startup on a physical Quest. The Windows workflow also checks PowerShell parser compatibility. These checks do not prove that every game can be renamed or will launch.
 
 The script also normalizes source, OBB, and output paths with .NET path handling, and rejects an output directory nested inside the original game folder.
 
