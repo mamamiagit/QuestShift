@@ -316,3 +316,11 @@ The user fully restarted the Quest 2 after testing the renamed Job Simulator. Th
 - PASS: Previously saved progress remains available after the restart.
 - Scope: This confirms the tested installation and save state survived one reported full reboot. It does not establish reliability across repeated reboot cycles or app updates.
 
+## 12.4 Recorded physical Quest 2 installation-isolation validation (December 22, 2026)
+
+The user confirmed that the original Job Simulator and the QuestShift-renamed installation coexist on the same Quest 2. Both installations retain their own game data, and using one does not overwrite the other's progress.
+
+- PASS: Original and renamed package installations coexist.
+- PASS: Each installation retains separate game progress.
+- Scope: This records the user's physical test. It does not establish isolation for every application or every type of app-private data.
+
