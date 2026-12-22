@@ -122,48 +122,84 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $apk)) {
             throw 'Could not create the controlled APK fixture.'
           }
-          $obb = Join-Path $game 'main.1.com.example.original.obb'
-          [IO.File]::WriteAllBytes($obb, [byte[]](0..255))
+          $obbRoot = Join-Path $game 'com.example.original'
+          $nestedObbRoot = Join-Path $obbRoot 'nested'
+          New-Item -ItemType Directory -Path $nestedObbRoot -Force | Out-Null
+          [IO.File]::WriteAllBytes((Join-Path $obbRoot 'main.1.com.example.original.obb'), [byte[]](0..255))
+          [IO.File]::WriteAllBytes((Join-Path $obbRoot 'patch.1.com.example.original.obb'), [byte[]](255..0))
+          [IO.File]::WriteAllBytes((Join-Path $nestedObbRoot 'extra-data.obb'), [byte[]](0..127))
+          $fixtureHashes = @{}
+          Get-ChildItem -LiteralPath $game -Recurse -File | ForEach-Object {
+            $fixtureHashes[$_.FullName.Substring($game.Length + 1)] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+          }
+          $fixtureHashes | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $fixture 'source-hashes.json')
           Write-Host "Fixture created at $game"
           "QUESTSHIFT_FIXTURE=$game" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Run the complete APK transformation on Windows
+      - name: Run all three APK transformation modes and validate OBB preservation
         shell: pwsh
         run: |
-          $outputRoot = Join-Path $env:RUNNER_TEMP 'questshift-output'
-          New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
-          & .\QuestShift.ps1 -GameFolder $env:QUESTSHIFT_FIXTURE `
-            -NewPackageId 'org.questshift.qa' -OutputRoot $outputRoot -SkipInstall
-          if ($LASTEXITCODE -ne 0) {
-            throw "QuestShift failed with exit code $LASTEXITCODE."
+          $modes = @('Full', 'ApplicationId', 'Manifest')
+          foreach ($mode in $modes) {
+            Write-Host "=== Running $mode mode ==="
+            $outputRoot = Join-Path $env:RUNNER_TEMP ("questshift-output-" + $mode)
+            New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
+            & .\QuestShift.ps1 -GameFolder $env:QUESTSHIFT_FIXTURE `
+              -NewPackageId 'org.questshift.qa' -OutputRoot $outputRoot -SkipInstall -RenameMode $mode
+            if ($LASTEXITCODE -ne 0) {
+              throw "QuestShift $mode mode failed with exit code $LASTEXITCODE."
+            }
+            $result = @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'QuestRenamed_*')
+            if ($result.Count -ne 1) { throw "$mode mode: expected one output directory, found $($result.Count)." }
+            $apk = Join-Path $result[0].FullName 'org.questshift.qa.apk'
+            $obbRoot = Join-Path $result[0].FullName 'org.questshift.qa'
+            if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw "$mode mode: renamed APK is missing." }
+            $expectedFiles = @(
+              @{ Path = 'main.1.org.questshift.qa.obb'; Source = 'com.example.original/main.1.com.example.original.obb' },
+              @{ Path = 'patch.1.org.questshift.qa.obb'; Source = 'com.example.original/patch.1.com.example.original.obb' },
+              @{ Path = 'nested/extra-data.obb'; Source = 'com.example.original/nested/extra-data.obb' }
+            )
+            foreach ($item in $expectedFiles) {
+              $dest = Join-Path $obbRoot $item.Path
+              $source = Join-Path $env:QUESTSHIFT_FIXTURE $item.Source
+              if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { throw "$mode mode: expected OBB output is missing: $($item.Path)" }
+              if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash) {
+                throw "$mode mode: OBB content hash changed: $($item.Path)"
+              }
+            }
+            $badging = & (Join-Path $env:ANDROID_HOME 'build-tools\35.0.0\aapt.exe') dump badging $apk
+            if ($LASTEXITCODE -ne 0 -or -not ($badging | Select-String -SimpleMatch "package: name='org.questshift.qa'")) {
+              throw "$mode mode: output APK package ID is incorrect."
+            }
+            Write-Host "$mode mode APK, package ID, and three OBB copy/hash checks passed."
           }
-          $result = @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'QuestRenamed_*')
-          if ($result.Count -ne 1) { throw "Expected one output directory, found $($result.Count)." }
-          $apk = Join-Path $result[0].FullName 'org.questshift.qa.apk'
-          $obb = Join-Path $result[0].FullName 'org.questshift.qa\main.1.org.questshift.qa.obb'
-          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw 'Renamed APK is missing.' }
-          if (-not (Test-Path -LiteralPath $obb -PathType Leaf)) { throw 'Renamed OBB is missing.' }
-          $expected = (Get-FileHash (Join-Path $env:QUESTSHIFT_FIXTURE 'main.1.com.example.original.obb') -Algorithm SHA256).Hash
-          $actual = (Get-FileHash $obb -Algorithm SHA256).Hash
-          if ($expected -ne $actual) { throw 'OBB content hash changed during copy.' }
-          "QUESTSHIFT_OUTPUT=$($result[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "QUESTSHIFT_APK=$apk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host 'APK rebuild and OBB rename/copy checks passed.'
+          $sourceHashes = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $env:QUESTSHIFT_FIXTURE) 'source-hashes.json') -Raw | ConvertFrom-Json
+          foreach ($entry in $sourceHashes.PSObject.Properties) {
+            $source = Join-Path $env:QUESTSHIFT_FIXTURE $entry.Name
+            if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne $entry.Value) {
+              throw "Original source file was modified: $($entry.Name)"
+            }
+          }
+          Write-Host 'All three modes passed. Original APK and OBB files remain unchanged.'
 
-      - name: Independently verify APK signature and package ID
+      - name: Independently verify signatures for all rebuilt APKs
         shell: pwsh
         run: |
           $buildTools = Join-Path $env:ANDROID_HOME 'build-tools\35.0.0'
           $apksigner = Join-Path $buildTools 'apksigner.bat'
           $aapt = Join-Path $buildTools 'aapt.exe'
-          & $apksigner verify --verbose --print-certs $env:QUESTSHIFT_APK
-          if ($LASTEXITCODE -ne 0) { throw 'Independent apksigner verification failed.' }
-          $badging = & $aapt dump badging $env:QUESTSHIFT_APK
-          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect rebuilt APK package metadata.' }
-          if (-not ($badging | Select-String -SimpleMatch "package: name='org.questshift.qa'")) {
-            throw 'Rebuilt APK package ID does not match the requested ID.'
+          foreach ($mode in @('Full', 'ApplicationId', 'Manifest')) {
+            $outputRoot = Join-Path $env:RUNNER_TEMP ("questshift-output-" + $mode)
+            $result = Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'QuestRenamed_*' | Select-Object -First 1
+            $apk = Join-Path $result.FullName 'org.questshift.qa.apk'
+            & $apksigner verify --verbose --print-certs $apk
+            if ($LASTEXITCODE -ne 0) { throw "$mode mode: independent apksigner verification failed." }
+            $badging = & $aapt dump badging $apk
+            if ($LASTEXITCODE -ne 0 -or -not ($badging | Select-String -SimpleMatch "package: name='org.questshift.qa'")) {
+              throw "$mode mode: independent package metadata check failed."
+            }
+            Write-Host "$mode mode: independent APK signature and package metadata verified."
           }
-          Write-Host 'Independent signature and package metadata checks passed.'
 
       - name: Upload Windows integration logs and output
         if: always()
