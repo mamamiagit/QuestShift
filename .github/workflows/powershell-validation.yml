@@ -35,6 +35,9 @@ jobs:
             }
             Write-Host ($file + ': PowerShell 5.1 parser OK')
           }
+      - name: Run package rewrite regression tests with Windows PowerShell 5.1
+        shell: powershell
+        run: .\tests\PackageRewrite.Tests.ps1
 
   powershell-7:
     runs-on: windows-latest
@@ -57,6 +60,9 @@ jobs:
             }
             Write-Host ($file + ': PowerShell 7 parser OK')
           }
+      - name: Run package rewrite regression tests with PowerShell 7
+        shell: pwsh
+        run: .\tests\PackageRewrite.Tests.ps1
 
   windows-runtime-powershell-51:
     name: Windows runtime smoke (powershell-51)
