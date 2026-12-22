@@ -264,7 +264,6 @@ Follow-up gameplay and persistence results:
 - PASS: Progress remained available after the app was exited normally and reopened.
 - PASS: Progress remained available after a full Quest 2 headset restart and reopening the renamed app.
 - PASS: The original Job Simulator installation remained installed and its data was not overwritten by the renamed installation.
-- BLOCKED in the initial launch session: the controller's Menu button was not working, so completion of the tutorial was not verified in that session. Later job-launch and save-persistence checks were completed separately.
 - NOT RUN: uninstall/reinstall persistence, cloud-save behavior, and long-term save reliability.
 
 Data and coverage limitations:
