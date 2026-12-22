@@ -85,7 +85,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 - Keeps signing keys under `%LOCALAPPDATA%\QuestApkRenamer\keys`.
 
 > [!IMPORTANT]
-> Back up your signing keys. Updating a renamed app without uninstalling it requires the same signing key.
+> Back up your signing keys. Updating a renamed app without uninstalling it requires the same signing key. The key and its password file are stored under `%LOCALAPPDATA%\\QuestApkRenamer\\keys`. The password file is plain text, so protect that folder and do not share it publicly.
 
 ## Options
 
