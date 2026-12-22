@@ -157,8 +157,14 @@ function Find-Java {
         $keytool = Join-Path (Split-Path -Parent $java) 'keytool.exe'
         if (-not (Test-Path -LiteralPath $keytool)) { continue }
 
-        $versionOutput = @(& $java -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
-        if ($versionOutput -match 'version\s+"(?<major>\d+)') {
+        $versionPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $versionOutput = @(& $java -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        } finally {
+            $ErrorActionPreference = $versionPreference
+        }
+        if ($versionOutput -match 'version\s+"(?<major>\d+)')
             $major = [int]$Matches['major']
             if ($major -ge 17) {
                 $script:Java = $java
