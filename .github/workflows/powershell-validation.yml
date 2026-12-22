@@ -49,6 +49,9 @@ jobs:
       - name: Run framework metadata tests with Windows PowerShell 5.1
         shell: powershell
         run: .\tests\FrameworkMetadata.Tests.ps1
+      - name: Run OBB safety regression tests with Windows PowerShell 5.1
+        shell: powershell
+        run: .\tests\ObbSafety.Tests.ps1
 
   powershell-7:
     runs-on: windows-latest
@@ -79,6 +82,9 @@ jobs:
       - name: Run framework metadata tests with PowerShell 7
         shell: pwsh
         run: .\tests\FrameworkMetadata.Tests.ps1
+      - name: Run OBB safety regression tests with PowerShell 7
+        shell: pwsh
+        run: .\tests\ObbSafety.Tests.ps1
 
   linux-powershell-7:
     name: Linux PowerShell 7 validation
@@ -110,6 +116,9 @@ jobs:
       - name: Run framework metadata tests on Linux
         shell: pwsh
         run: ./tests/FrameworkMetadata.Tests.ps1
+      - name: Run OBB safety regression tests on Linux
+        shell: pwsh
+        run: ./tests/ObbSafety.Tests.ps1
       - name: Run launcher Java detection tests
         shell: pwsh
         run: ./tests/LauncherJava.Tests.ps1
