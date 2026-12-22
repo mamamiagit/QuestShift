@@ -4,7 +4,7 @@ This guide covers the Windows and physical-headset tests that are not covered by
 
 ## 1. Test setup and safety
 
-Use a Windows 10 or Windows 11 PC and a Meta Quest with Developer Mode enabled. Have a known-good USB data cable, an internet connection, and enough free disk space on both devices. QuestShift needs an Android `framework-res.apk` file so Apktool can rebuild APK manifests. If you have an Android device connected, you can retrieve it with `adb pull /system/framework/framework-res.apk` and place it at `%LOCALAPPDATA%\\QuestApkRenamer\\framework-res.apk`. The automated Windows workflow provisions this file separately.
+Use a Windows 10 or Windows 11 PC and a Meta Quest with Developer Mode enabled. Have a known-good USB data cable, an internet connection, and enough free disk space on both devices. QuestShift needs an Android `framework-res.apk` file so Apktool can rebuild APK manifests. When a Quest is connected and authorized, QuestShift now tries to retrieve and cache this file automatically. If no headset is connected, place a valid copy at `%LOCALAPPDATA%\\QuestApkRenamer\\framework-res.apk`. The automated Windows workflow provisions this file separately.
 
 Use a small APK that you are legally allowed to modify. Prefer a harmless test app or a game you own that has a known-good backup. If testing OBB handling, use the matching OBB files from the same app version. Do not use your only copy of a game folder.
 
@@ -30,6 +30,26 @@ Purpose: verify that the graphical folder picker opens, accepts a valid game fol
 6. Repeat with a folder that contains no APK and confirm that QuestShift reports the problem without modifying the folder.
 
 Pass criteria: the picker opens on Windows, the chosen path is used correctly, cancellation is safe, and an invalid folder produces a clear error.
+
+### 2.1 Installed Quest app source
+
+Purpose: verify that QuestShift can use an app already installed on the headset without requiring a separate PC game folder.
+
+1. Install a standalone APK app on the Quest. Confirm that it is not a split APK installation. Keep a backup of the original app and its data.
+2. Connect the headset, wake it, and approve USB debugging.
+3. Start QuestShift without -GameFolder or -InstalledPackageId.
+4. Choose **A game already installed on the connected Quest**.
+5. Select the test app from the installed third-party app list.
+6. Confirm that QuestShift pulls the app's base.apk into its temporary working folder and identifies the original package ID.
+7. If the app has a public /sdcard/Android/obb/<package-id> folder, confirm that its OBB files are copied and later included in the output. If no OBB folder exists, confirm that QuestShift continues without asking for an extra confirmation.
+8. Confirm that a missing framework cache is populated automatically from the connected Quest.
+9. If /sdcard/Android/data/<package-id> exists, confirm that QuestShift clearly warns that this folder is not copied. Do not treat the warning as proof that all app assets were retrieved.
+10. Finish a build-only run first. Confirm that the output is written to the PC Desktop and that the installed original app remains untouched.
+11. Repeat with a split APK app and confirm that QuestShift rejects it before attempting to rebuild a partial APK.
+
+Pass criteria: the installed standalone APK is retrieved, the original app is not modified or uninstalled, OBB data is copied when present, APK-only apps proceed without an unnecessary prompt, and split APK installations are rejected clearly.
+
+Limitations: normal ADB access cannot retrieve private app data under /data/user/0. QuestShift also does not currently copy public Android/data files. Apps that store required downloaded assets in either location may not work after renaming.
 
 ## 3. Java and winget installation flow
 
