@@ -16,7 +16,7 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile(
 )
 if ($parseErrors.Count -gt 0) { throw "QuestShift.ps1 parse errors: $($parseErrors -join '; ')" }
 
-foreach ($functionName in @('Test-RemoteHash', 'Test-SplitApkSet')) {
+foreach ($functionName in @('ConvertTo-ShellArg', 'Test-RemoteHash', 'Test-SplitApkSet')) {
     $node = $ast.Find({
         param($candidate)
         $candidate -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
