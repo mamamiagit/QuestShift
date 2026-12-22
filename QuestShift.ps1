@@ -974,10 +974,19 @@ try {
         $remoteDir = "/sdcard/Android/obb/$new"
         if ($plan.Count) {
             $n = 0
-            foreach ($item in $plan) {
-                $n++
-                Write-Log ("      OBB {0}/{1}: {2} ({3:N0} MB)" -f $n, $plan.Count, $item.Rel, ($item.Length / 1MB))
-                Send-ObbFile $serial (Join-Path $outObb $item.Rel) ($remoteDir + '/' + $item.Rel.Replace('\', '/'))
+            $completedObb = @()
+            try {
+                foreach ($item in $plan) {
+                    $n++
+                    Write-Log ("      OBB {0}/{1}: {2} ({3:N0} MB)" -f $n, $plan.Count, $item.Rel, ($item.Length / 1MB))
+                    Send-ObbFile $serial (Join-Path $outObb $item.Rel) ($remoteDir + '/' + $item.Rel.Replace('\', '/'))
+                    $completedObb += $item.Rel
+                }
+            } catch {
+                $remainingObb = @($plan | Where-Object { $completedObb -notcontains $_.Rel } | ForEach-Object { $_.Rel })
+                $doneText = if ($completedObb.Count) { $completedObb -join ', ' } else { '(none)' }
+                $todoText = if ($remainingObb.Count) { $remainingObb -join ', ' } else { '(unknown)' }
+                throw "APK $new was installed, but OBB transfer is incomplete. SHA-256 verified files: $doneText. Files still requiring transfer: $todoText. Output is preserved at $out. Re-run QuestShift to retry, or follow the OBB recovery section in MANUAL-QA-TEST-GUIDE.md. Details: $($_.Exception.Message)"
             }
         }
         Complete-Step
