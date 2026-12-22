@@ -286,6 +286,8 @@ function Initialize-ApktoolFramework {
     if ($env:ANDROID_SDK_ROOT) { $sdkRoots += $env:ANDROID_SDK_ROOT }
     if ($env:LOCALAPPDATA) { $sdkRoots += (Join-Path $env:LOCALAPPDATA 'Android\Sdk') }
     $frameworkApks = @()
+    $appFramework = Join-Path $script:AppRoot 'framework-res.apk'
+    if (Test-Path -LiteralPath $appFramework -PathType Leaf) { $frameworkApks += $appFramework }
     foreach ($root in @($sdkRoots | Select-Object -Unique)) {
         $platforms = Join-Path $root 'platforms'
         if (Test-Path -LiteralPath $platforms -PathType Container) {
@@ -298,7 +300,7 @@ function Initialize-ApktoolFramework {
     }
     $frameworkApk = @($frameworkApks | Select-Object -First 1)
     if (-not $frameworkApk.Count) {
-        throw 'Android framework resources were not found. Install an Android SDK Platform (for example, Android 35) with its framework-res.apk, then set ANDROID_HOME or ANDROID_SDK_ROOT. Android Studio SDK Manager can install the platform.'
+        throw "Android framework resources were not found. Place framework-res.apk at '$appFramework', or pull it from a connected Android device with: adb pull /system/framework/framework-res.apk `"$appFramework`". You can also point ANDROID_HOME or ANDROID_SDK_ROOT at an SDK tree containing platforms/<version>/data/res/framework-res.apk."
     }
     [void][IO.Directory]::CreateDirectory($script:Framework)
     Write-Log "      Installing Android framework resources from $frameworkApk ..."
