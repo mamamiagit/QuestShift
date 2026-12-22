@@ -108,6 +108,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 - Some games check their package name or signature and may refuse to start.
 - Split APK sets are not supported.
 - The default Full mode also renames Java packages. Native code can depend on the original class names, so the tool may recommend ApplicationId mode instead.
+- Full mode does not support changing to a parent or child namespace of the original package ID. Use ApplicationId or Manifest mode for that case, or choose a separate namespace.
 
 ## Troubleshooting
 
