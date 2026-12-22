@@ -136,20 +136,35 @@ jobs:
           $dexRoot = Join-Path $fixture 'dex'
           New-Item -ItemType Directory -Path $javaRoot,$classesRoot,$dexRoot -Force | Out-Null
           $javaSource = Join-Path $javaRoot 'Fixture.java'
+          $secondJavaSource = Join-Path $javaRoot 'SecondFixture.java'
           $javaCode = @'
           package com.example.original;
           public final class Fixture {
               public static String packageName() { return "com.example.original"; }
           }
           '@
+          $secondJavaCode = @'
+          package com.example.original;
+          public final class SecondFixture {
+              public static String secondaryPackageName() { return "com.example.original"; }
+          }
+          '@
           [IO.File]::WriteAllText($javaSource, $javaCode, [Text.UTF8Encoding]::new($false))
-          & javac -source 8 -target 8 -d $classesRoot $javaSource
-          if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Java fixture class.' }
+          [IO.File]::WriteAllText($secondJavaSource, $secondJavaCode, [Text.UTF8Encoding]::new($false))
+          & javac -source 8 -target 8 -d $classesRoot $javaSource $secondJavaSource
+          if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Java fixture classes.' }
           $d8 = Join-Path $buildTools 'd8.bat'
           & $d8 --min-api 23 --output $dexRoot (Join-Path $classesRoot 'com\example\original\Fixture.class')
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $dexRoot 'classes.dex'))) {
-            throw 'Could not convert the Java fixture class to DEX.'
+            throw 'Could not convert the primary Java fixture class to DEX.'
           }
+          $dex2Root = Join-Path $fixture 'dex2'
+          New-Item -ItemType Directory -Path $dex2Root -Force | Out-Null
+          & $d8 --min-api 23 --output $dex2Root (Join-Path $classesRoot 'com\example\original\SecondFixture.class')
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $dex2Root 'classes.dex'))) {
+            throw 'Could not convert the secondary Java fixture class to DEX.'
+          }
+          Copy-Item -LiteralPath (Join-Path $dex2Root 'classes.dex') -Destination (Join-Path $dexRoot 'classes2.dex')
 
           # Include a native-library payload to verify Apktool preserves lib/ entries.
           $nativeRoot = Join-Path $fixture 'native'
@@ -159,14 +174,14 @@ jobs:
             New-Item -ItemType Directory -Path (Split-Path -Parent $nativeFile) -Force | Out-Null
             [IO.File]::WriteAllBytes($nativeFile, [Text.Encoding]::ASCII.GetBytes("QuestShift native fixture payload: $entry"))
           }
-          & jar uf $apk -C $dexRoot classes.dex
+          & jar uf $apk -C $dexRoot classes.dex classes2.dex
           foreach ($entry in $nativeEntries) {
             & jar uf $apk -C $nativeRoot $entry
             if ($LASTEXITCODE -ne 0) { throw "Could not add native library fixture $entry." }
           }
           if ($LASTEXITCODE -ne 0) { throw 'Could not add DEX fixture to the APK.' }
           $fixtureEntries = @(& jar tf $apk)
-          foreach ($entry in @('classes.dex','resources.arsc') + $nativeEntries) {
+          foreach ($entry in @('classes.dex','classes2.dex','resources.arsc') + $nativeEntries) {
             if ($fixtureEntries -notcontains $entry) { throw "APK fixture is missing $entry." }
           }
           Write-Host 'Fixture APK contains DEX, resources, and three native-library architectures.'
@@ -220,14 +235,14 @@ jobs:
               throw "$mode mode: output APK package ID is incorrect."
             }
             $entries = @(& jar tf $apk)
-            foreach ($entry in @('classes.dex','resources.arsc','lib/arm64-v8a/libfixture.so','lib/armeabi-v7a/libfixture.so','lib/x86_64/libfixture.so')) {
+            foreach ($entry in @('classes.dex','classes2.dex','resources.arsc','lib/arm64-v8a/libfixture.so','lib/armeabi-v7a/libfixture.so','lib/x86_64/libfixture.so')) {
               if ($entries -notcontains $entry) { throw "$mode mode: rebuilt APK lost $entry." }
             }
             $resourceDump = & (Join-Path $env:ANDROID_HOME 'build-tools\35.0.0\aapt.exe') dump resources $apk
             if ($LASTEXITCODE -ne 0 -or -not ($resourceDump -match 'fixture_label')) {
               throw "$mode mode: rebuilt APK resource table is missing the fixture string."
             }
-            Write-Host "$mode mode APK package, DEX, resources, three native architectures, and three OBB copy/hash checks passed."
+            Write-Host "$mode mode APK package, multidex, resources, three native architectures, and three OBB copy/hash checks passed."
           }
           $sourceHashes = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $env:QUESTSHIFT_FIXTURE) 'source-hashes.json') -Raw | ConvertFrom-Json
           foreach ($entry in $sourceHashes.PSObject.Properties) {
