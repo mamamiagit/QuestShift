@@ -4,7 +4,7 @@ This guide covers the Windows and physical-headset tests that are not covered by
 
 ## 1. Test setup and safety
 
-Use a Windows 10 or Windows 11 PC and a Meta Quest with Developer Mode enabled. Have a known-good USB data cable, an internet connection, and enough free disk space on both devices.
+Use a Windows 10 or Windows 11 PC and a Meta Quest with Developer Mode enabled. Have a known-good USB data cable, an internet connection, and enough free disk space on both devices. Install an Android SDK Platform (Android 35 is used by the automated Windows test) and make sure `ANDROID_HOME` or `ANDROID_SDK_ROOT` points to the SDK. QuestShift needs the platform's `data\\res\\framework-res.apk` so Apktool can rebuild APK manifests.
 
 Use a small APK that you are legally allowed to modify. Prefer a harmless test app or a game you own that has a known-good backup. If testing OBB handling, use the matching OBB files from the same app version. Do not use your only copy of a game folder.
 
