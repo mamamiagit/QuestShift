@@ -1,6 +1,6 @@
 # Rename-QuestApk.ps1
 
-Changes an APK's package ID, renames its OBB folder, and installs both on a Meta Quest. Your original files are only read.
+Renames a Quest APK's package ID and matching OBB folder, then optionally installs them on your headset. Original files are left unchanged.
 
 **Test status:** The current script has passed local functional tests reported by the maintainer using a small test APK, the real Apktool and uber-apk-signer, and a simulated headset. These tests covered package-ID changes, Java package relocation in Full mode, preserving Java class names in ApplicationId mode, OBB renaming and byte-for-byte preservation, multiple APK selection, invalid package IDs, native-code warnings, recovery from unauthorized ADB and interrupted transfers, and clear reporting of signature-mismatch install failures.
 
