@@ -12,11 +12,15 @@ The script also normalizes source, OBB, and output paths with .NET path handling
 
 Start with `-SkipInstall`. Only try a full install with an app whose save data you have backed up or can afford to lose. A renamed app installs as a separate app and starts with separate save data.
 
-## Setup (once)
+## Setup
 
-1. **Java:** open PowerShell and run `winget install EclipseAdoptium.Temurin.17.JDK`, then open a new window.
-2. **Quest:** turn on Developer Mode in the Meta Horizon phone app, connect a USB data cable, and accept **Allow USB debugging** inside the headset (tick *Always allow*).
-3. **Everything else is fetched by the script** into `%LOCALAPPDATA%\QuestApkRenamer\tools`: Apktool 3.0.3 and uber-apk-signer 1.3.0 (checksum-checked), plus Google's platform-tools if ADB isn't found (it asks first).
+When launched with the one-command launcher below, setup is mostly automatic:
+
+1. **Java:** the launcher checks for a Java JDK. If missing, it offers to install Eclipse Temurin 17 using winget. You must approve the install. If winget is unavailable, install Java 17 manually from [Adoptium](https://adoptium.net/temurin/releases/).
+2. **Build tools:** Apktool 3.0.3 and uber-apk-signer 1.3.0 are downloaded automatically and verified with SHA-256. If ADB is missing, the app offers to download Google's Android platform-tools.
+3. **Quest setup:** this part must be done manually. Enable Developer Mode in the Meta Horizon phone app, connect a USB data cable, put on the headset, and accept **Allow USB debugging** (tick *Always allow*).
+
+Java installation and ADB download require an internet connection. The launcher does not change Quest settings or bypass the headset's USB debugging approval. If you run `Rename-QuestApk.ps1` directly instead of using the launcher, install Java 17 first.
 
 ## Run without manually downloading the script
 
