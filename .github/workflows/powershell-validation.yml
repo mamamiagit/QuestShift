@@ -6,6 +6,7 @@ on:
       - 'QuestShift.ps1'
       - 'QuestShift-Launcher.ps1'
       - '.github/workflows/powershell-validation.yml'
+      - 'tests/**'
   pull_request:
     paths:
       - 'QuestShift.ps1'
