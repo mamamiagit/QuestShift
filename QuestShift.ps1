@@ -155,13 +155,19 @@ function Find-Java {
     foreach ($java in $candidates) {
         if (-not (Test-Path -LiteralPath $java)) { continue }
         $keytool = Join-Path (Split-Path -Parent $java) 'keytool.exe'
-        if (Test-Path -LiteralPath $keytool) {
-            $script:Java = $java
-            $script:Keytool = $keytool
-            return
+        if (-not (Test-Path -LiteralPath $keytool)) { continue }
+
+        $versionOutput = @(& $java -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        if ($versionOutput -match 'version\s+"(?<major>\d+)') {
+            $major = [int]$Matches['major']
+            if ($major -ge 17) {
+                $script:Java = $java
+                $script:Keytool = $keytool
+                return
+            }
         }
     }
-    throw "No Java JDK found. Run:  winget install EclipseAdoptium.Temurin.17.JDK   then open a NEW PowerShell window."
+    throw "No Java JDK 17 or newer was found. Install one with:  winget install EclipseAdoptium.Temurin.17.JDK   then open a NEW PowerShell window."
 }
 
 function Find-Adb {
