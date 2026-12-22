@@ -756,6 +756,11 @@ try {
     $decodeArgs = @('d', '-f', '-o', $decoded)
     if ($RenameMode -eq 'Manifest') { $decodeArgs += '-s' }
     Invoke-Apktool ($decodeArgs + $apk.FullName) 'decode the APK'
+    $apktoolYml = Join-Path $decoded 'apktool.yml'
+    if (Test-Path -LiteralPath $apktoolYml -PathType Leaf) {
+        $frameworkMetadata = @(Get-Content -LiteralPath $apktoolYml | Select-String -Pattern 'usesFramework|ids:|tag:' -Context 0, 2)
+        Write-Log ("      Decoded framework metadata: " + (($frameworkMetadata | ForEach-Object { $_.ToString() }) -join ' | '))
+    }
 
     $mode = $RenameMode
     $classes = Get-OwnClasses $decoded $old
