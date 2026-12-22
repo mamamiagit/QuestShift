@@ -81,7 +81,7 @@ try {
     Assert-True 'OBB staged transfer creates the final file' $script:RemoteFiles.ContainsKey($remote)
     Assert-True 'OBB staged transfer preserves exact bytes' ((Get-TestHash $script:RemoteFiles[$remote]) -eq (Get-FileHash -LiteralPath $local -Algorithm SHA256).Hash)
     $pushCalls = @($script:NativeCalls | Where-Object { $_[2] -eq 'push' })
-    Assert-True 'OBB is pushed to a unique staging filename' ($pushCalls.Count -eq 1 -and $pushCalls[0][3] -match '\.questshift-part-')
+    Assert-True 'OBB is pushed to a unique staging filename' ($pushCalls.Count -eq 1 -and $pushCalls[0][4] -match '\.questshift-part-')
     Assert-True 'Staging file is removed after promotion' (@($script:RemoteFiles.Keys | Where-Object { $_ -match '\.questshift-part-' }).Count -eq 0)
 
     $callCount = $script:NativeCalls.Count
