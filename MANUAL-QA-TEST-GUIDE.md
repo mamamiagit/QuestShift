@@ -297,3 +297,14 @@ Use these status definitions:
 - **NOT RUN**: the test has not been attempted.
 
 Do not combine blocked or not-run tests with passed tests in a summary. Keep the original test files, logs, and hashes until the results have been reviewed.
+
+## 12.2 Recorded physical Quest 2 save-persistence validation (December 22, 2026)
+
+The renamed Job Simulator installation was launched on the Quest 2, a job was completed, and the game was exited and reopened. The user confirmed that progress was still present after reopening.
+
+- PASS: A job could be launched and played.
+- PASS: Game progress remained available after a normal game exit and relaunch.
+- NOT RUN: Persistence across a full headset restart.
+- NOT RUN: Save behavior after uninstalling/reinstalling the renamed package.
+- Scope: This confirms normal relaunch persistence only. It does not independently establish cloud backup or long-term save reliability.
+
