@@ -83,6 +83,78 @@ try {
     $text = [IO.File]::ReadAllText($path)
     Assert-True 'Missing ids key is inserted before existing tag' ($changed -and $text -match '(?ms)usesFramework:\s+ids:\s+- 1\s+tag: custom')
 
+    $nullSection = 'usesFramework: null' + $lf + 'versionInfo:' + $lf + "  versionCode: '1'" + $lf
+    [IO.File]::WriteAllText($path, $nullSection, (New-Object System.Text.UTF8Encoding($false)))
+    $changed = Ensure-ApktoolFrameworkMetadata -Path $path
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Null usesFramework section is converted to a mapping' ($changed -and $text -match '(?m)^usesFramework:
+    [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'CRLF line endings are preserved' ($text.Contains($crlf) -and ([regex]::Matches($text, '(?<!' + [char]13 + ')' + [char]10).Count -eq 0))
+
+    [IO.File]::WriteAllText($path, 'versionInfo:', (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Missing final newline remains missing' (-not ($text.EndsWith($lf) -or $text.EndsWith([string][char]13)))
+} finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host 'All QuestShift framework metadata tests passed.'
+)
+    Assert-True 'Null usesFramework section receives framework ID 1' ($text -match '(?m)^  - 1
+    [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'CRLF line endings are preserved' ($text.Contains($crlf) -and ([regex]::Matches($text, '(?<!' + [char]13 + ')' + [char]10).Count -eq 0))
+
+    [IO.File]::WriteAllText($path, 'versionInfo:', (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Missing final newline remains missing' (-not ($text.EndsWith($lf) -or $text.EndsWith([string][char]13)))
+} finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host 'All QuestShift framework metadata tests passed.'
+)
+    Assert-True 'Following top-level metadata remains outside usesFramework' ($text -match '(?ms)usesFramework:\s+ids:\s+- 1\s+tag: null\s+versionInfo:')
+
+    $emptyInlineIds = 'usesFramework:' + $lf + '  ids: []' + $lf + '  tag: null' + $lf
+    [IO.File]::WriteAllText($path, $emptyInlineIds, (New-Object System.Text.UTF8Encoding($false)))
+    $changed = Ensure-ApktoolFrameworkMetadata -Path $path
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Empty inline ids list is populated' ($changed -and $text -match '(?m)^  - 1
+    [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'CRLF line endings are preserved' ($text.Contains($crlf) -and ([regex]::Matches($text, '(?<!' + [char]13 + ')' + [char]10).Count -eq 0))
+
+    [IO.File]::WriteAllText($path, 'versionInfo:', (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Missing final newline remains missing' (-not ($text.EndsWith($lf) -or $text.EndsWith([string][char]13)))
+} finally {
+    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host 'All QuestShift framework metadata tests passed.'
+)
+
+    $commentedId = 'usesFramework:' + $lf + '  ids:' + $lf + '  - 1 # Android framework' + $lf + '  tag: null' + $lf
+    [IO.File]::WriteAllText($path, $commentedId, (New-Object System.Text.UTF8Encoding($false)))
+    $changed = Ensure-ApktoolFrameworkMetadata -Path $path
+    $text = [IO.File]::ReadAllText($path)
+    Assert-Equal 'Commented framework ID 1 is not duplicated' 'False' ([string]$changed)
+    Assert-Equal 'Commented framework ID 1 remains a single entry' '1' ([string]([regex]::Matches($text, '(?m)^\s*-\s*1\b').Count))
+
+    $crOnly = 'versionInfo:' + [string][char]13 + "  versionCode: '1'" + [string][char]13
+    [IO.File]::WriteAllText($path, $crOnly, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'CR-only line endings are preserved' ($text.Contains([string][char]13) -and -not $text.Contains($lf))
+
     $crlfText = 'versionInfo:' + $crlf + "  versionCode: '1'" + $crlf
     [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
     [void](Ensure-ApktoolFrameworkMetadata -Path $path)
