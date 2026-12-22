@@ -97,7 +97,7 @@ jobs:
         shell: pwsh
         run: |
           $fixture = Join-Path $env:RUNNER_TEMP 'questshift-fixture'
-          $game = Join-Path $fixture 'com.example.original'
+          $game = Join-Path $fixture 'game'
           New-Item -ItemType Directory -Path $game -Force | Out-Null
           $manifest = @'
           <?xml version="1.0" encoding="utf-8"?>
