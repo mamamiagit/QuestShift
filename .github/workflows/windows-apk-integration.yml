@@ -51,10 +51,28 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK license acceptance failed.' }
           & $sdkmanager "--sdk_root=$sdkRoot" 'platforms;android-35' 'build-tools;35.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK build-tools installation failed.' }
-          $frameworkApk = Join-Path $sdkRoot 'platforms\android-35\data\res\framework-res.apk'
-          if (-not (Test-Path -LiteralPath $frameworkApk -PathType Leaf)) {
-            throw "Android SDK Platform 35 did not provide framework resources: $frameworkApk"
-          }
+          # The Android SDK platform package contains android.jar but not framework-res.apk.
+          # Obtain the AOSP framework resource APK from Debian's packaged Android 14 resources.
+          $frameworkDeb = Join-Path $env:RUNNER_TEMP 'android-framework-res.deb'
+          Invoke-WebRequest -Uri 'https://deb.debian.org/debian/pool/main/a/android-platform-frameworks-base/android-framework-res_14~beta1-3_all.deb' -OutFile $frameworkDeb
+          $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+          if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+          if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to extract the Debian framework resource package.' }
+          $packageRoot = Join-Path $env:RUNNER_TEMP 'framework-package'
+          New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
+          & $sevenZip x $frameworkDeb "-o$packageRoot" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Android framework resource package.' }
+          $dataArchive = Join-Path $packageRoot 'data.tar.xz'
+          if (-not (Test-Path -LiteralPath $dataArchive -PathType Leaf)) { throw 'Debian framework package is missing data.tar.xz.' }
+          & tar.exe -xf $dataArchive -C $packageRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Could not unpack Android framework resources.' }
+          $sourceFramework = Join-Path $packageRoot 'usr\share\android-framework-res\framework-res.apk'
+          if (-not (Test-Path -LiteralPath $sourceFramework -PathType Leaf)) { throw 'Debian package did not contain framework-res.apk.' }
+          $frameworkDir = Join-Path $sdkRoot 'platforms\android-35\data\res'
+          New-Item -ItemType Directory -Path $frameworkDir -Force | Out-Null
+          $frameworkApk = Join-Path $frameworkDir 'framework-res.apk'
+          Copy-Item -LiteralPath $sourceFramework -Destination $frameworkApk -Force
+          if (-not (Test-Path -LiteralPath $frameworkApk -PathType Leaf)) { throw 'Framework resource setup failed.' }
 
       - name: Create a controlled single-APK fixture
         shell: pwsh
