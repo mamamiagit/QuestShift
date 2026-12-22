@@ -37,8 +37,8 @@ Invoke-Expression $node.Extent.Text
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('questshift-framework-tests-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($tempRoot)
 $lf = [string][char]10
-$crlf = [string][char]13 + [string][char]10
 $cr = [string][char]13
+$crlf = $cr + $lf
 try {
     $path = Join-Path $tempRoot 'apktool.yml'
 
@@ -78,12 +78,6 @@ try {
     $text = [IO.File]::ReadAllText($path)
     Assert-True 'Inline framework IDs are retained when ID 1 is added' ($changed -and $text -match '(?m)^\s+- 2$' -and $text -match '(?m)^\s+- 3$' -and $text -match '(?m)^\s+- 1$')
 
-    $emptyInlineIds = 'usesFramework:' + $lf + '  ids: []' + $lf + '  tag: null' + $lf
-    [IO.File]::WriteAllText($path, $emptyInlineIds, (New-Object System.Text.UTF8Encoding($false)))
-    $changed = Ensure-ApktoolFrameworkMetadata -Path $path
-    $text = [IO.File]::ReadAllText($path)
-    Assert-True 'Empty inline ids list is populated' ($changed -and $text -match '(?m)^\s+- 1$')
-
     $missingIds = 'usesFramework:' + $lf + '  tag: custom' + $lf
     [IO.File]::WriteAllText($path, $missingIds, (New-Object System.Text.UTF8Encoding($false)))
     $changed = Ensure-ApktoolFrameworkMetadata -Path $path
@@ -98,6 +92,12 @@ try {
     Assert-True 'Null usesFramework section receives framework ID 1' ($text -match '(?m)^  - 1$')
     Assert-True 'Following top-level metadata remains outside usesFramework' ($text -match '(?ms)usesFramework:\s+ids:\s+- 1\s+versionInfo:')
 
+    $emptyInlineIds = 'usesFramework:' + $lf + '  ids: []' + $lf + '  tag: null' + $lf
+    [IO.File]::WriteAllText($path, $emptyInlineIds, (New-Object System.Text.UTF8Encoding($false)))
+    $changed = Ensure-ApktoolFrameworkMetadata -Path $path
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'Empty inline ids list is populated' ($changed -and $text -match '(?m)^  - 1$')
+
     $commentedId = 'usesFramework:' + $lf + '  ids:' + $lf + '  - 1 # Android framework' + $lf + '  tag: null' + $lf
     [IO.File]::WriteAllText($path, $commentedId, (New-Object System.Text.UTF8Encoding($false)))
     $changed = Ensure-ApktoolFrameworkMetadata -Path $path
@@ -105,22 +105,28 @@ try {
     Assert-Equal 'Commented framework ID 1 is not duplicated' 'False' ([string]$changed)
     Assert-Equal 'Commented framework ID 1 remains a single entry' '1' ([string]([regex]::Matches($text, '(?m)^\s*-\s*1\b').Count))
 
+    $crlfText = 'versionInfo:' + $crlf + "  versionCode: '1'" + $crlf
+    [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
+    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
+    $text = [IO.File]::ReadAllText($path)
+    Assert-True 'CRLF line endings are preserved' ($text.Contains($crlf) -and ([regex]::Matches($text, '(?<!\r)\n')).Count -eq 0)
+
     $crOnly = 'versionInfo:' + $cr + "  versionCode: '1'" + $cr
     [IO.File]::WriteAllText($path, $crOnly, (New-Object System.Text.UTF8Encoding($false)))
     [void](Ensure-ApktoolFrameworkMetadata -Path $path)
     $text = [IO.File]::ReadAllText($path)
     Assert-True 'CR-only line endings are preserved' ($text.Contains($cr) -and -not $text.Contains($lf))
 
-    $crlfText = 'versionInfo:' + $crlf + "  versionCode: '1'" + $crlf
-    [IO.File]::WriteAllText($path, $crlfText, (New-Object System.Text.UTF8Encoding($false)))
-    [void](Ensure-ApktoolFrameworkMetadata -Path $path)
-    $text = [IO.File]::ReadAllText($path)
-    Assert-True 'CRLF line endings are preserved' ($text.Contains($crlf) -and ([regex]::Matches($text, '(?<!' + $cr + ')' + $lf).Count -eq 0))
-
     [IO.File]::WriteAllText($path, 'versionInfo:', (New-Object System.Text.UTF8Encoding($false)))
     [void](Ensure-ApktoolFrameworkMetadata -Path $path)
     $text = [IO.File]::ReadAllText($path)
     Assert-True 'Missing final newline remains missing' (-not ($text.EndsWith($lf) -or $text.EndsWith($cr)))
+
+    $missingPath = Join-Path $tempRoot 'missing.yml'
+    $throwsForMissingFile = $false
+    try { [void](Ensure-ApktoolFrameworkMetadata -Path $missingPath) }
+    catch { $throwsForMissingFile = $true }
+    Assert-True 'Missing metadata file fails with an error' $throwsForMissingFile
 } finally {
     Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
