@@ -1,6 +1,6 @@
 # QuestShift Manual QA Test Guide
 
-This guide covers the Windows and physical-headset tests that are not covered by the automated GitHub Actions suite. Work through the sections in order and record each result. Do not mark a test as passed unless you complete the stated verification.
+This guide contains manual Windows and physical-headset procedures, including checks that complement the automated GitHub Actions suite. Some automated checks cover parsing, regression cases, and a controlled Windows APK build, but they do not replace real-app and headset validation. Work through the relevant sections and record each result. Do not mark a test as passed unless you complete the stated verification.
 
 ## 1. Test setup and safety
 
@@ -363,9 +363,9 @@ Scope and limitations:
 - Mods and ModsStaging were not migrated. The original app's approximately 18 GB data backup was preserved separately.
 - The original BONELAB package was not uninstalled or modified.
 
-## 12.6 Quest save migration automation test
+## 12.6 Manual end-to-end validation of Quest save migration
 
-Purpose: verify that -MigrateSaves transfers supported save files and the save-selection settings without changing the original installation.
+Purpose: verify on a physical Quest that -MigrateSaves transfers supported save files and save-selection settings without changing the original installation. Automated tests do not perform this complete transfer, backup, remote hash-verification, rollback, or in-game validation sequence. This test remains unverified until it has been completed on a physical headset.
 
 1. Use a disposable app or a game with a verified backup. Do not use an irreplaceable save for the first automation test.
 2. Install the source app on the Quest and confirm its package ID.
