@@ -13,16 +13,21 @@ $appUrl = "$repoRaw/$appName"
 
 function Test-JavaJdk {
     $candidates = @()
-    $cmd = Get-Command java.exe -ErrorAction SilentlyContinue
+    $isWindowsHost = $env:OS -eq 'Windows_NT'
+    $javaName = if ($isWindowsHost) { 'java.exe' } else { 'java' }
+    $keytoolName = if ($isWindowsHost) { 'keytool.exe' } else { 'keytool' }
+    $cmd = Get-Command $javaName -ErrorAction SilentlyContinue
     if ($cmd) { $candidates += @($cmd)[0].Source }
-    if ($env:JAVA_HOME) { $candidates += (Join-Path $env:JAVA_HOME 'bin\java.exe') }
-    foreach ($pattern in 'Eclipse Adoptium\*\bin\java.exe', 'Microsoft\jdk-*\bin\java.exe', 'Java\*\bin\java.exe') {
-        $candidates += @(Get-ChildItem -Path (Join-Path $env:ProgramFiles $pattern) -ErrorAction SilentlyContinue |
-            Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
+    if ($env:JAVA_HOME) { $candidates += (Join-Path (Join-Path $env:JAVA_HOME 'bin') $javaName) }
+    if ($isWindowsHost -and $env:ProgramFiles) {
+        foreach ($pattern in 'Eclipse Adoptium\*\bin\java.exe', 'Microsoft\jdk-*\bin\java.exe', 'Java\*\bin\java.exe') {
+            $candidates += @(Get-ChildItem -Path (Join-Path $env:ProgramFiles $pattern) -ErrorAction SilentlyContinue |
+                Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
+        }
     }
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate) {
-            $keytool = Join-Path (Split-Path -Parent $candidate) 'keytool.exe'
+            $keytool = Join-Path (Split-Path -Parent $candidate) $keytoolName
             if (-not (Test-Path -LiteralPath $keytool)) { continue }
             $versionPreference = $ErrorActionPreference
             $ErrorActionPreference = 'Continue'
