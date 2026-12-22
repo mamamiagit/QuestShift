@@ -155,12 +155,37 @@ adb shell sha256sum "/sdcard/Android/obb/com.example.questshiftqa/main.obb"
 ```
 
 4. Compare the hexadecimal SHA-256 values. They must match exactly.
-5. If the headset shell does not provide `sha256sum`, record that limitation and use QuestShift's `-HashCheck` result as the available verification. Do not claim an independent headset hash check passed.
-6. Repeat with `-HashCheck` enabled and record whether QuestShift reports successful verification.
+5. QuestShift now uses sha256sum on the headset and SHA-256 on the PC for every OBB transfer. Verification is mandatory. If the headset does not provide sha256sum, the transfer must fail rather than silently downgrade to a weaker check.
+6. Confirm the log reports SHA-256 verification for every transferred OBB. The legacy -HashCheck switch remains accepted for compatibility but is no longer needed.
 
 Pass criteria: all expected files are present and every independently comparable hash matches. A successful copy message by itself does not prove file integrity.
 
-## 9. Launch and basic app behavior
+## 9. Interrupted transfer and recovery behavior
+
+Purpose: confirm that a cable disconnect or interrupted transfer does not silently leave a corrupt OBB file in place.
+
+1. Use a disposable test app and a small OBB file. Do not perform this test with an app containing saves you need.
+2. Start a QuestShift installation and disconnect the USB cable during an OBB transfer.
+3. Confirm that QuestShift reports the transfer failure and identifies the file that did not finish.
+4. Reconnect the headset and run the operation again.
+5. Confirm that an already-complete, matching OBB is skipped only after SHA-256 verification.
+6. Confirm that the incomplete file is retransferred and verified.
+7. Check that the original APK and OBB files on the PC remain unchanged.
+
+Pass criteria: the interrupted transfer is reported as a failure, the incomplete file is not treated as verified, and a subsequent run can complete the transfer.
+
+## 10. Split APK rejection
+
+Purpose: confirm that known split APK layouts are rejected before any rebuild begins.
+
+1. Prepare a test directory containing base.apk and a file such as split_config.arm64_v8a.apk.
+2. Run QuestShift and select the base APK.
+3. Confirm that QuestShift explains that split APK bundles are unsupported.
+4. Repeat with a standalone APK in a separate directory and confirm that it is not rejected.
+
+Pass criteria: known split APK layouts are rejected clearly, while a standalone APK continues to the normal inspection step.
+
+## 11. Launch and basic app behavior
 
 Purpose: confirm that the renamed app starts on the actual headset.
 
@@ -183,7 +208,7 @@ Pass criteria: the renamed app launches twice and reaches a usable screen withou
 
 Note: some apps may refuse to work after a package ID change because of licensing, purchase checks, sign-in, online services, hard-coded package references, or signature checks. Record these as compatibility failures for that app, not automatically as QuestShift processing defects.
 
-## 10. Final test record
+## 12. Final test record
 
 For each test, record:
 
@@ -197,6 +222,7 @@ For each test, record:
 - Source APK and OBB filenames
 - Output APK size
 - APK signature verification result and certificate digest
+- Whether interrupted-transfer recovery and split-APK rejection tests passed
 - Source, output, and headset OBB SHA-256 values
 - ADB installation result
 - First and second launch results
