@@ -335,11 +335,15 @@ function Ensure-ApktoolFrameworkMetadata {
     }
 
     $text = [IO.File]::ReadAllText($Path)
-    $newline = "`n"
-    if ($text.Contains("`r`n")) { $newline = "`r`n" }
-    elseif ($text.Contains("`r")) { $newline = "`r" }
-    $hasFinalNewline = $text.EndsWith("`n") -or $text.EndsWith("`r")
-    $rawLines = [regex]::Split($text, "`r`n|`n|`r")
+    $lf = [string][char]10
+    $cr = [string][char]13
+    $crlf = $cr + $lf
+    $newline = $lf
+    if ($text.Contains($crlf)) { $newline = $crlf }
+    elseif ($text.Contains($cr)) { $newline = $cr }
+    $hasFinalNewline = $text.EndsWith($lf) -or $text.EndsWith($cr)
+
+    $rawLines = [regex]::Split($text, '\r\n|\n|\r')
     if ($hasFinalNewline -and $rawLines.Count -gt 0) {
         $rawLines = $rawLines[0..($rawLines.Count - 2)]
     }
@@ -348,7 +352,98 @@ function Ensure-ApktoolFrameworkMetadata {
 
     $section = -1
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        if ($lines[$i] -match '^usesFramework:\s*(?:#.*)?
+        if ($lines[$i] -match '^usesFramework:\s*(?:#.*)?$' -or
+            $lines[$i] -match '^usesFramework:\s*null\s*(?:#.*)?$') {
+            $section = $i
+            break
+        }
+    }
+
+    $changed = $false
+    if ($section -lt 0) {
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne '') {
+            [void]$lines.Add('')
+        }
+        [void]$lines.Add('usesFramework:')
+        [void]$lines.Add('  ids:')
+        [void]$lines.Add('  - 1')
+        [void]$lines.Add('  tag: null')
+        $changed = $true
+    } else {
+        if ($lines[$section] -match '^usesFramework:\s*null') {
+            $lines[$section] = 'usesFramework:'
+            $changed = $true
+        }
+
+        $sectionEnd = $lines.Count
+        for ($i = $section + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^[^\s#][^:]*:') {
+                $sectionEnd = $i
+                break
+            }
+        }
+
+        $idsIndex = -1
+        for ($i = $section + 1; $i -lt $sectionEnd; $i++) {
+            if ($lines[$i] -match '^(\s+)ids:\s*(.*?)\s*$') {
+                $idsIndex = $i
+                break
+            }
+        }
+
+        if ($idsIndex -lt 0) {
+            $insertAt = $sectionEnd
+            for ($i = $section + 1; $i -lt $sectionEnd; $i++) {
+                if ($lines[$i] -match '^\s+tag:') { $insertAt = $i; break }
+            }
+            $lines.Insert($insertAt, '  - 1')
+            $lines.Insert($insertAt, '  ids:')
+            $changed = $true
+        } else {
+            $indent = $Matches[1]
+            $inline = $Matches[2]
+            if ($inline -match '^\[(.*?)\]$') {
+                $inlineValues = $Matches[1]
+                $values = @()
+                foreach ($value in ($inlineValues -split ',')) {
+                    $value = $value.Trim()
+                    if ($value -match '^\d+$' -and $values -notcontains $value) {
+                        $values += $value
+                    }
+                }
+                if ($values -notcontains '1') { $values += '1' }
+                $lines[$idsIndex] = $indent + 'ids:'
+                $insertAt = $idsIndex + 1
+                foreach ($value in $values) {
+                    $lines.Insert($insertAt, $indent + '- ' + $value)
+                    $insertAt++
+                }
+                $changed = $true
+            } else {
+                $listEnd = $idsIndex + 1
+                $hasFrameworkId = $false
+                while ($listEnd -lt $sectionEnd -and $lines[$listEnd] -match '^\s*-\s*(\d+)\s*(?:#.*)?$') {
+                    if ($Matches[1] -eq '1') { $hasFrameworkId = $true }
+                    $listEnd++
+                }
+                if (-not $hasFrameworkId) {
+                    $lines.Insert($listEnd, $indent + '- 1')
+                    $changed = $true
+                }
+            }
+        }
+    }
+
+    if ($changed) {
+        $result = $lines -join $newline
+        if ($hasFinalNewline) { $result += $newline }
+        [IO.File]::WriteAllText($Path, $result, (New-Object System.Text.UTF8Encoding($false)))
+    }
+    return $changed
+}
+
+# Decode only the manifest/resources and report what the APK really contains.
+function Get-ApkInfo {
     param([string]$Apk, [string]$OutDir)
     Invoke-Apktool @('d', '-s', '-f', '-p', $script:Framework, '-o', $OutDir, $Apk) 'read the APK'
     $xml = New-Object System.Xml.XmlDocument
