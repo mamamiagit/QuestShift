@@ -597,7 +597,6 @@ try {
     Find-Java
     $script:ApktoolJar = Get-VerifiedFile $Apktool
     $signerJar = Get-VerifiedFile $Signer
-    Initialize-ApktoolFramework
     $serial = $null
     if (-not $SkipInstall) { $script:Adb = Find-Adb }
     Complete-Step 'Java, apktool, signer ready'
@@ -624,6 +623,7 @@ try {
     }
 
     [void][IO.Directory]::CreateDirectory($work)
+    Initialize-ApktoolFramework
     $info = Get-ApkInfo $apk.FullName (Join-Path $work 'original')
     $old = $info.Package
     if (-not $old) { throw 'Could not read the original package ID.' }
