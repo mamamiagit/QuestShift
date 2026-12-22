@@ -44,7 +44,7 @@ If Windows blocks the downloaded file, open its **Properties** and select **Unbl
 ### Requirements
 
 - Windows with Windows PowerShell 5.1 or PowerShell 7.
-- Java JDK 17.
+- Java JDK 17 or newer.
 - An internet connection for the launcher and automatic tool downloads.
 - A USB data cable and a Meta Quest headset for installation.
 - Developer Mode enabled and USB debugging approved on the headset.
