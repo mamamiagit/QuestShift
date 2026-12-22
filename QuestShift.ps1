@@ -850,7 +850,7 @@ function Copy-QuestSaveData {
 
     $sourceFiles = "/sdcard/Android/data/$SourcePackageId/files"
     $targetFiles = "/sdcard/Android/data/$TargetPackageId/files"
-    [void](IO.Directory::CreateDirectory($LocalRoot))
+    [void][IO.Directory]::CreateDirectory($LocalRoot)
     $stopSource = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $SourcePackageId)
     if ($stopSource.Code -ne 0) { throw "Could not stop the original app before reading its saves. $($stopSource.Text)" }
     $stopTarget = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $TargetPackageId)
@@ -966,11 +966,11 @@ function Copy-QuestSaveData {
         $rollbackErrors = @()
         foreach ($name in $installed) {
             $remove = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "rm -rf $(ConvertTo-ShellArg ($targetFiles + '/' + $name))")
-            if ($remove.Code -ne 0) { $rollbackErrors += "Could not remove partial $name: $($remove.Text)" }
+            if ($remove.Code -ne 0) { $rollbackErrors += "Could not remove partial ${name}: $($remove.Text)" }
         }
         foreach ($name in $backedUp) {
             $restore = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv $(ConvertTo-ShellArg ($backupRoot + '/' + $name)) $(ConvertTo-ShellArg ($targetFiles + '/' + $name))")
-            if ($restore.Code -ne 0) { $rollbackErrors += "Could not restore $name: $($restore.Text)" }
+            if ($restore.Code -ne 0) { $rollbackErrors += "Could not restore ${name}: $($restore.Text)" }
         }
         if ($rollbackErrors.Count) {
             throw ("Save migration failed and automatic rollback was incomplete. Keep the original installation. Destination backup: {0}. Rollback errors: {1}" -f $backupRoot, ($rollbackErrors -join '; '))
