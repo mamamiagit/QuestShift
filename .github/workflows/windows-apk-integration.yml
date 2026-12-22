@@ -110,6 +110,13 @@ jobs:
           </manifest>
           '@
           $manifestPath = Join-Path $fixture 'AndroidManifest.xml'
+          $resourceRoot = Join-Path $fixture 'res'
+          $valuesRoot = Join-Path $resourceRoot 'values'
+          New-Item -ItemType Directory -Path $valuesRoot -Force | Out-Null
+          $strings = '<resources><string name="fixture_label">QuestShift QA Fixture</string></resources>'
+          [IO.File]::WriteAllText((Join-Path $valuesRoot 'strings.xml'), $strings, [Text.UTF8Encoding]::new($false))
+          $manifest = $manifest.Replace('android:label="QuestShift QA Fixture"', 'android:label="@string/fixture_label"')
+          $manifest = $manifest.Replace('android:hasCode="false"', 'android:hasCode="true"')
           [IO.File]::WriteAllText($manifestPath, $manifest, [Text.UTF8Encoding]::new($false))
           $buildTools = Join-Path $env:ANDROID_HOME 'build-tools\35.0.0'
           $aapt = Join-Path $buildTools 'aapt.exe'
@@ -118,10 +125,44 @@ jobs:
             throw 'Required Android build tools were not installed.'
           }
           $apk = Join-Path $game 'fixture.apk'
-          & $aapt package -f -M $manifestPath -I $androidJar -F $apk
+          & $aapt package -f -M $manifestPath -S $resourceRoot -I $androidJar -F $apk
           if ($LASTEXITCODE -ne 0 -or -not (Test-Path $apk)) {
-            throw 'Could not create the controlled APK fixture.'
+            throw 'Could not create the controlled APK fixture with compiled resources.'
           }
+
+          # Add a real DEX file so Apktool must decode and rebuild app bytecode.
+          $javaRoot = Join-Path $fixture 'java\com\example\original'
+          $classesRoot = Join-Path $fixture 'classes'
+          $dexRoot = Join-Path $fixture 'dex'
+          New-Item -ItemType Directory -Path $javaRoot,$classesRoot,$dexRoot -Force | Out-Null
+          $javaSource = Join-Path $javaRoot 'Fixture.java'
+          $javaCode = @'
+          package com.example.original;
+          public final class Fixture {
+              public static String packageName() { return "com.example.original"; }
+          }
+          '@
+          [IO.File]::WriteAllText($javaSource, $javaCode, [Text.UTF8Encoding]::new($false))
+          & javac -source 8 -target 8 -d $classesRoot $javaSource
+          if ($LASTEXITCODE -ne 0) { throw 'Could not compile the Java fixture class.' }
+          $d8 = Join-Path $buildTools 'd8.bat'
+          & $d8 --min-api 23 --output $dexRoot (Join-Path $classesRoot 'com\example\original\Fixture.class')
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $dexRoot 'classes.dex'))) {
+            throw 'Could not convert the Java fixture class to DEX.'
+          }
+
+          # Include a native-library payload to verify Apktool preserves lib/ entries.
+          $nativeRoot = Join-Path $fixture 'native'
+          $nativeFile = Join-Path $nativeRoot 'lib\arm64-v8a\libfixture.so'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $nativeFile) -Force | Out-Null
+          [IO.File]::WriteAllBytes($nativeFile, [Text.Encoding]::ASCII.GetBytes('QuestShift native fixture payload'))
+          & jar uf $apk -C $dexRoot classes.dex -C $nativeRoot 'lib/arm64-v8a/libfixture.so'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not add DEX and native library fixtures to the APK.' }
+          $fixtureEntries = @(& jar tf $apk)
+          foreach ($entry in @('classes.dex','resources.arsc','lib/arm64-v8a/libfixture.so')) {
+            if ($fixtureEntries -notcontains $entry) { throw "APK fixture is missing $entry." }
+          }
+          Write-Host 'Fixture APK contains classes.dex, resources.arsc, and a native library.'
           $obbRoot = Join-Path $game 'com.example.original'
           $nestedObbRoot = Join-Path $obbRoot 'nested'
           New-Item -ItemType Directory -Path $nestedObbRoot -Force | Out-Null
@@ -171,7 +212,15 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or -not ($badging | Select-String -SimpleMatch "package: name='org.questshift.qa'")) {
               throw "$mode mode: output APK package ID is incorrect."
             }
-            Write-Host "$mode mode APK, package ID, and three OBB copy/hash checks passed."
+            $entries = @(& jar tf $apk)
+            foreach ($entry in @('classes.dex','resources.arsc','lib/arm64-v8a/libfixture.so')) {
+              if ($entries -notcontains $entry) { throw "$mode mode: rebuilt APK lost $entry." }
+            }
+            $resourceDump = & (Join-Path $env:ANDROID_HOME 'build-tools\35.0.0\aapt.exe') dump resources $apk
+            if ($LASTEXITCODE -ne 0 -or -not ($resourceDump -match 'fixture_label')) {
+              throw "$mode mode: rebuilt APK resource table is missing the fixture string."
+            }
+            Write-Host "$mode mode APK package, DEX, resources, native library, and three OBB copy/hash checks passed."
           }
           $sourceHashes = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $env:QUESTSHIFT_FIXTURE) 'source-hashes.json') -Raw | ConvertFrom-Json
           foreach ($entry in $sourceHashes.PSObject.Properties) {
