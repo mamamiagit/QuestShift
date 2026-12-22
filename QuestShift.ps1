@@ -756,6 +756,15 @@ try {
     Invoke-Apktool ($decodeArgs + $apk.FullName) 'decode the APK'
     $apktoolYml = Join-Path $decoded 'apktool.yml'
     if (Test-Path -LiteralPath $apktoolYml -PathType Leaf) {
+        $ymlText = [IO.File]::ReadAllText($apktoolYml)
+        if ($ymlText -notmatch '(?m)^usesFramework:') {
+            # A minimal APK may not reference framework resources from resources.arsc,
+            # so Apktool can omit this section even though its manifest needs Android attrs.
+            $ymlText = $ymlText.TrimEnd() + "`r`nusesFramework:`r`n  ids:`r`n  - 1`r
+  tag: null`r`n"
+            [IO.File]::WriteAllText($apktoolYml, $ymlText, [Text.UTF8Encoding]::new($false))
+            Write-Log '      Added Android framework ID 1 to apktool.yml for manifest linking.'
+        }
         $frameworkMetadata = @(Get-Content -LiteralPath $apktoolYml | Select-String -Pattern 'usesFramework|ids:|tag:' -Context 0, 2)
         Write-Log ("      Decoded framework metadata: " + (($frameworkMetadata | ForEach-Object { $_.ToString() }) -join ' | '))
     }
