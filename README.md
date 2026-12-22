@@ -49,7 +49,7 @@ If Windows blocks the downloaded file, open its **Properties** and select **Unbl
 - A USB data cable and a Meta Quest headset for installation.
 - Developer Mode enabled and USB debugging approved on the headset.
 
-The launcher downloads Apktool 3.0.3 and uber-apk-signer 1.3.0 and verifies both with SHA-256. If ADB is missing, it offers to download Google's Android platform-tools.
+The launcher downloads Apktool 3.0.3 and uber-apk-signer 1.3.0 and verifies both with SHA-256. It imports `framework-res.apk` from an installed Android SDK Platform into Apktool's private framework cache before processing. Install an Android SDK Platform in Android Studio's SDK Manager if it is missing. If ADB is missing, the launcher offers to download Google's Android platform-tools.
 
 To enable headset access, turn on Developer Mode in the Meta Horizon phone app, connect the headset, put it on, and accept **Allow USB debugging**. Select **Always allow** if you want the computer to remain authorized.
 
