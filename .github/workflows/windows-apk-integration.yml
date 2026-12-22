@@ -83,6 +83,15 @@ jobs:
           $frameworkApk = Join-Path $frameworkDir 'framework-res.apk'
           Copy-Item -LiteralPath $sourceFramework -Destination $frameworkApk -Force
           if (-not (Test-Path -LiteralPath $frameworkApk -PathType Leaf)) { throw 'Framework resource setup failed.' }
+          $aapt = Join-Path $sdkRoot 'build-tools\35.0.0\aapt.exe'
+          $frameworkResources = & $aapt dump resources $frameworkApk 2>&1
+          if ($LASTEXITCODE -ne 0) { throw 'Android aapt could not read the downloaded framework resource APK.' }
+          foreach ($attribute in @('compileSdkVersion', 'compileSdkVersionCodename', 'versionCode', 'versionName', 'minSdkVersion', 'targetSdkVersion', 'hasCode', 'label')) {
+            if (-not ($frameworkResources -match [regex]::Escape("android:attr/$attribute"))) {
+              throw "Framework resource APK does not define android:attr/$attribute."
+            }
+          }
+          Write-Host 'Framework resource APK contains all fixture manifest attributes.'
 
       - name: Create a controlled single-APK fixture
         shell: pwsh
