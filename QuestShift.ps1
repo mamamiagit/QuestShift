@@ -11,6 +11,8 @@
     Full          (default) Change the package ID AND move/rewrite the Java (smali) package.
     ApplicationId Change the package ID and identity strings; Java class names stay as they are.
     Manifest      Change only AndroidManifest.xml; compiled code is not edited. Fallback if rebuilding fails.
+.PARAMETER InstalledPackageId
+    Pull a standalone base.apk and public OBB files from an app installed on the connected Quest.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\QuestShift.ps1
@@ -310,7 +312,7 @@ function Get-InstalledPackageSource {
             $obbCount = @(Get-ChildItem -LiteralPath $localObb -Recurse -File -Filter '*.obb').Count
             Write-Log "      Retrieved $obbCount OBB file(s)." 'Green'
         } else {
-            Write-Log '      OBB folder was present but contained no .obb files.' 'Yellow'
+            throw "ADB reported that the OBB folder exists, but the folder was not copied to '$Destination'. Reconnect the headset and retry."
         }
     } else {
         Write-Log '      No public OBB folder was found. Continuing with the APK only.' 'Yellow'
@@ -848,6 +850,7 @@ try {
             'A game already installed on the connected Quest')
     }
     $needsHeadset = (-not $SkipInstall) -or [bool]$InstalledPackageId -or ($sourceChoice -eq 1)
+    if ($SkipInstall -and $needsHeadset) { $script:StepMax = 8 }
     if ($needsHeadset) { $script:Adb = Find-Adb }
     Complete-Step 'Java, apktool, signer ready'
 
