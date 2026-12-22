@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'Rename-QuestApk.ps1'
+      - 'launcher.ps1'
       - '.github/workflows/powershell-validation.yml'
   pull_request:
     paths:
@@ -23,6 +24,17 @@ jobs:
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile(
             (Join-Path $PWD 'Rename-QuestApk.ps1'),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD 'launcher.ps1'),
             [ref]$tokens,
             [ref]$errors
           ) | Out-Null
