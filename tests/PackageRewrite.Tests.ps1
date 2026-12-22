@@ -8,7 +8,7 @@ function Assert-Equal {
     Write-Host "PASS: $Name"
 }
 
-$scriptPath = Join-Path $PSScriptRoot '..\QuestShift.ps1'
+$scriptPath = Join-Path $PSScriptRoot '../QuestShift.ps1'
 $tokens = $null
 $parseErrors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile(
