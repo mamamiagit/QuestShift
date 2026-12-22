@@ -18,8 +18,9 @@ Run the launcher directly from PowerShell. It downloads the latest script and st
 irm https://raw.githubusercontent.com/mamamiagit/QuestShift/main/QuestShift-Launcher.ps1 | iex
 ```
 
-3. Follow the prompts to select the game folder and enter a new package ID, such as `com.example.game`.
-4. The tool creates a `QuestRenamed_...` output folder beside the original game folder.
+3. Choose whether the game is already installed on your Quest or stored in a PC folder. If it is on the Quest, select it from the installed-app list.
+4. Enter a new package ID, such as `com.example.game`.
+5. The tool creates a `QuestRenamed_...` output folder on your Desktop when the source is the headset, or beside the original PC folder.
 
 The launcher checks for Java and offers to install Eclipse Temurin 17 with winget if it is missing. It also downloads the required build tools automatically.
 
@@ -49,13 +50,20 @@ If Windows blocks the downloaded file, open its **Properties** and select **Unbl
 - A USB data cable and a Meta Quest headset for installation.
 - Developer Mode enabled and USB debugging approved on the headset.
 
-The launcher downloads Apktool 3.0.3 and uber-apk-signer 1.3.0 and verifies both with SHA-256. It imports `framework-res.apk` into Apktool's private framework cache before processing. If it is missing, pull it from a connected Android device with `adb pull /system/framework/framework-res.apk` and place it at `%LOCALAPPDATA%\\QuestApkRenamer\\framework-res.apk`. If ADB is missing, the launcher offers to download Google's Android platform-tools.
+The launcher downloads Apktool 3.0.3 and uber-apk-signer 1.3.0 and verifies both with SHA-256. When a Quest is connected, QuestShift can retrieve `framework-res.apk` automatically if it is not already cached. If ADB is missing, the launcher offers to download Google's Android platform-tools.
 
 To enable headset access, turn on Developer Mode in the Meta Horizon phone app, connect the headset, put it on, and accept **Allow USB debugging**. Select **Always allow** if you want the computer to remain authorized.
 
 The launcher does not change Quest settings or bypass USB debugging approval. If you run the main script directly, install Java 17 first.
 
 ## Features
+
+### Source options
+
+- Select an installed third-party app from the connected Quest. QuestShift pulls its installed `base.apk` and checks the public OBB and Android/data locations.
+- Or select a PC folder containing the APK and optional OBB files.
+- Split APK installations are detected and rejected with an explanation. Private app data is not accessible through normal ADB and is not copied.
+- If no OBB files are found, QuestShift continues with an APK-only build without requiring an extra confirmation.
 
 ### APK package ID
 
@@ -95,7 +103,8 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 | `-RenameMode Full` | Default. Changes the package ID and moves the Java package. |
 | `-RenameMode ApplicationId` | Changes the package ID while keeping Java class names. |
 | `-RenameMode Manifest` | Edits only the manifest. Use as a fallback if rebuilding fails. |
-| `-GameFolder` | Sets the source game folder. |
+| `-GameFolder` | Sets the source game folder on the PC. |
+| `-InstalledPackageId` | Pulls a standalone APK and public OBB folder from an app installed on the connected Quest. |
 | `-NewPackageId` | Sets the new package ID. |
 | `-OutputRoot` | Sets the output location. |
 | `-SkipInstall` | Builds and signs the APK without installing it. |
