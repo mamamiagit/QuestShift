@@ -694,21 +694,31 @@ function Send-ObbFile {
         Wait-Quest $Serial
         $mk = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mkdir -p $(ConvertTo-ShellArg $parent)")
         if ($mk.Code -ne 0) { Write-Log "      mkdir failed: $($mk.Text)" 'Yellow' }
-        # Resume support: skip a file that is already there and identical.
         if ((Get-RemoteSize $Serial $Remote) -eq $length -and (Test-RemoteHash $Serial $Remote $Local)) {
-            Write-Log '      Already on the headset and identical, skipped.'
+            Write-Log '      Already present and SHA-256 verified.'
             return
         }
-        # Start-Process keeps adb's own percentage display visible.
-        $p = Start-Process -FilePath $script:Adb -NoNewWindow -Wait -PassThru `
-            -ArgumentList ('-s {0} push "{1}" "{2}"' -f $Serial, $Local, $Remote)
-        if ($p.ExitCode -eq 0 -and (Get-RemoteSize $Serial $Remote) -eq $length) {
-            if (Test-RemoteHash $Serial $Remote $Local) { return }
+
+        # Transfer to a unique staging file. Only promote it after size and hash checks pass.
+        $remoteTemp = $Remote + '.questshift-part-' + [guid]::NewGuid().ToString('N')
+        try {
+            $push = Invoke-Native $script:Adb @('-s', $Serial, 'push', $Local, $remoteTemp)
+            if ($push.Code -eq 0 -and (Get-RemoteSize $Serial $remoteTemp) -eq $length -and
+                (Test-RemoteHash $Serial $remoteTemp $Local)) {
+                $promote = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv -f $(ConvertTo-ShellArg $remoteTemp) $(ConvertTo-ShellArg $Remote)")
+                if ($promote.Code -eq 0 -and (Get-RemoteSize $Serial $Remote) -eq $length -and
+                    (Test-RemoteHash $Serial $Remote $Local)) {
+                    Write-Log '      Transfer verified with SHA-256.'
+                    return
+                }
+            }
+            Write-Log "      Transfer attempt $try failed or failed SHA-256 verification." 'Yellow'
+        } finally {
+            [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', "rm -f $(ConvertTo-ShellArg $remoteTemp)"))
         }
-        Write-Log "      Transfer attempt $try failed or incomplete." 'Yellow'
         if ($try -lt 3) { [void](Read-Host 'Check the cable and headset, then press Enter to retry') }
     }
-    throw "Could not transfer $Local after 3 attempts."
+    throw "Could not transfer and verify $Local after 3 attempts: $Remote"
 }
 
 function Install-Apk {
