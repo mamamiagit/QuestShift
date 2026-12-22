@@ -18,6 +18,18 @@ Start with `-SkipInstall`. Only try a full install with an app whose save data y
 2. **Quest:** turn on Developer Mode in the Meta Horizon phone app, connect a USB data cable, and accept **Allow USB debugging** inside the headset (tick *Always allow*).
 3. **Everything else is fetched by the script** into `%LOCALAPPDATA%\QuestApkRenamer\tools`: Apktool 3.0.3 and uber-apk-signer 1.3.0 (checksum-checked), plus Google's platform-tools if ADB isn't found (it asks first).
 
+## Run without manually downloading the script
+
+Open PowerShell and run:
+
+```powershell
+irm https://raw.githubusercontent.com/mamamiagit/oculus-app-authorizer/main/launcher.ps1 | iex
+```
+
+The launcher downloads the latest `Rename-QuestApk.ps1` from this repository each time, validates that the response looks like the expected script, saves it under `%LOCALAPPDATA%\\QuestApkRenamer`, and starts it in Windows PowerShell 5.1. You do not need to clone the repository or manually download either file. An internet connection is required when launching.
+
+Only run this command if you trust the repository's current contents. The launcher uses HTTPS and checks the downloaded file's basic structure, but that check is not a cryptographic signature or an independent authenticity check. Review the launcher and app script before running them if you want to inspect what will execute.
+
 ## Run
 
 In the folder that holds the script:
