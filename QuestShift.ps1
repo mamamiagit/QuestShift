@@ -277,7 +277,52 @@ function Select-GameFolder {
 # Private app data is intentionally not accessed. Android does not expose it to normal ADB.
 function Get-InstalledPackageSource {
     param([string]$Serial, [string]$PackageId, [string]$Destination)
-    if ($PackageId -notmatch '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+
+    if ($PackageId -notmatch '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$') {
+        throw "Invalid installed package ID: '$PackageId'. Enter the app's full package ID, such as com.example.game."
+    }
+    $pathResult = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'pm', 'path', $PackageId)
+    $apkPaths = @($pathResult.Lines | ForEach-Object { if ($_ -match '^package:(.+)$') { $Matches[1].Trim() } } | Where-Object { $_ })
+    if ($pathResult.Code -ne 0 -or -not $apkPaths.Count) { throw "Quest could not find an installed app with package ID '$PackageId'. Check the ID and make sure the app is installed." }
+    if ($apkPaths.Count -ne 1 -or $apkPaths[0] -notmatch '/base\.apk$') {
+        throw "The installed app '$PackageId' uses split APKs ($($apkPaths.Count) APK paths). QuestShift currently requires a standalone base.apk and cannot safely rebuild this split set."
+    }
+    [void][IO.Directory]::CreateDirectory($Destination)
+    $localApk = Join-Path $Destination 'base.apk'
+    Write-Log "      Pulling installed APK for $PackageId. Large games may take several minutes..."
+    $pullApk = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $apkPaths[0], $localApk)
+    if ($pullApk.Code -ne 0 -or -not (Test-Path -LiteralPath $localApk -PathType Leaf) -or (Get-Item -LiteralPath $localApk).Length -eq 0) { throw "Could not copy the installed APK from the Quest. $($pullApk.Text)" }
+    Write-Log ("      APK copied: {0:N0} MB" -f ((Get-Item -LiteralPath $localApk).Length / 1MB)) 'Green'
+    $remoteObb = "/sdcard/Android/obb/$PackageId"
+    $obbCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'ls', '-la', $remoteObb)
+    if ($obbCheck.Code -eq 0) {
+        Write-Log '      Public OBB folder found. Copying it from the Quest...'
+        $pullObb = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $remoteObb, $Destination)
+        if ($pullObb.Code -ne 0) { throw "The app has a public OBB folder, but QuestShift could not copy it. Unlock the headset and retry. $($pullObb.Text)" }
+        $localObb = Join-Path $Destination $PackageId
+        if (Test-Path -LiteralPath $localObb -PathType Container) {
+            $obbCount = @(Get-ChildItem -LiteralPath $localObb -Recurse -File -Filter '*.obb').Count
+            Write-Log "      Retrieved $obbCount OBB file(s)." 'Green'
+        } else { Write-Log '      OBB folder was present but contained no .obb files.' 'Yellow' }
+    } else { Write-Log '      No public OBB folder was found. Continuing with the APK only.' 'Yellow' }
+    $remoteData = "/sdcard/Android/data/$PackageId"
+    $dataCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'ls', '-la', $remoteData)
+    if ($dataCheck.Code -eq 0) {
+        Write-Log '      NOTE: Public Android/data files exist for this app. QuestShift does not copy this folder. The app may rely on downloaded files stored there.' 'Yellow'
+    } else { Write-Log '      No public Android/data folder was found.' 'Gray' }
+    return New-Object psobject -Property @{ Source = $Destination; ApkPath = $localApk; PackageId = $PackageId }
+}
+
+function Select-InstalledPackage {
+    param([string]$Serial)
+    $result = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'pm', 'list', 'packages', '-3')
+    $packages = @($result.Lines | ForEach-Object { if ($_ -match '^package:(.+)$') { $Matches[1].Trim() } } | Where-Object { $_ } | Sort-Object -Unique)
+    if (-not $packages.Count) { throw 'No third-party apps were listed on the Quest. Install the game first or enter its package ID with -InstalledPackageId.' }
+    $index = Select-FromList 'Select the installed game from the Quest:' $packages
+    return $packages[$index]
+}
+
+# ---------------------------------------------------------------- apktool
+function Invoke-Apktool {
     param([string[]]$Arguments, [string]$What)
     $r = Invoke-Native $script:Java (@('-jar', $script:ApktoolJar) + $Arguments)
     if ($r.Code -ne 0) { throw "apktool failed to $What.`n$(Get-Tail $r)" }
