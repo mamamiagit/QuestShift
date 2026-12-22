@@ -49,6 +49,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK license acceptance failed.' }
           & $sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Android SDK build-tools installation failed.' }
+          $frameworkApk = Join-Path $sdkRoot 'platforms\android-35\data\res\framework-res.apk'
+          if (-not (Test-Path -LiteralPath $frameworkApk -PathType Leaf)) {
+            throw "Android SDK Platform 35 did not provide framework resources: $frameworkApk"
+          }
 
       - name: Create a controlled single-APK fixture
         shell: pwsh
