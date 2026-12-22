@@ -298,6 +298,14 @@ function Get-ApkInfo {
     }
 }
 
+function Test-PackagePathCompatibility {
+    param([string]$Old, [string]$New, [string]$Mode)
+    if ($Mode -ne 'Full') { return $true }
+    if ($New.StartsWith($Old + '.', [StringComparison]::Ordinal)) { return $false }
+    if ($Old.StartsWith($New + '.', [StringComparison]::Ordinal)) { return $false }
+    return $true
+}
+
 # ---------------------------------------------------------------- package rewriting
 # True when a dotted name is (or is inside) one of the app's own Java classes.
 function Test-IsClassName {
@@ -610,6 +618,9 @@ try {
         } elseif ($NewPackageId.Length -gt 200) { $problem = 'Too long.' }
         elseif (@($NewPackageId.Split('.') | Where-Object { $keywords -ccontains $_ }).Count) { $problem = 'A part is a reserved Java word.' }
         elseif ($NewPackageId -eq $old) { $problem = 'That is the current ID.' }
+        elseif (-not (Test-PackagePathCompatibility $old $NewPackageId $RenameMode)) {
+            $problem = 'Full mode cannot safely move a package to a parent or child of the original ID. Use ApplicationId or Manifest mode, or choose a separate package namespace.'
+        }
         if (-not $problem) { break }
         Write-Log "      $problem" 'Red'
         $NewPackageId = $null
