@@ -62,10 +62,7 @@ jobs:
           New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
           & $sevenZip x $frameworkDeb "-o$packageRoot" -y | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Android framework resource package.' }
-          $dataArchive = Join-Path $packageRoot 'data.tar.xz'
-          if (-not (Test-Path -LiteralPath $dataArchive -PathType Leaf)) { throw 'Debian framework package is missing data.tar.xz.' }
-          & tar.exe -xf $dataArchive -C $packageRoot
-          if ($LASTEXITCODE -ne 0) { throw 'Could not unpack Android framework resources.' }
+          # 7-Zip recursively extracts the inner data.tar.xz archive as part of the .deb extraction.
           $sourceFramework = Join-Path $packageRoot 'usr\share\android-framework-res\framework-res.apk'
           if (-not (Test-Path -LiteralPath $sourceFramework -PathType Leaf)) { throw 'Debian package did not contain framework-res.apk.' }
           $frameworkDir = Join-Path $sdkRoot 'platforms\android-35\data\res'
