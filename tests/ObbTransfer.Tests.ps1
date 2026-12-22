@@ -93,7 +93,7 @@ try {
     Send-ObbFile -Serial 'test-serial' -Local $local -Remote $retryRemote
     Assert-True 'Corrupt first transfer is retried and replaced with valid bytes' ((Get-TestHash $script:RemoteFiles[$retryRemote]) -eq (Get-FileHash -LiteralPath $local -Algorithm SHA256).Hash)
     Assert-True 'Retry leaves no temporary transfer files' (@($script:RemoteFiles.Keys | Where-Object { $_ -match '\.questshift-part-' }).Count -eq 0)
-    Assert-True 'Retry performed a second push after the corrupted transfer' (@($script:NativeCalls | Where-Object { $_[1] -eq 'push' }).Count -eq 3)
+    Assert-True 'Retry performed a second push after the corrupted transfer' (@($script:NativeCalls | Where-Object { $_[2] -eq 'push' }).Count -eq 3)
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }
