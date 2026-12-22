@@ -56,7 +56,7 @@ function Invoke-Native {
         $remote = $Arguments[-2]
         $destination = $Arguments[-1]
         if ($remote -match '/Android/obb/') {
-            $obbFolder = Join-Path $destination $script:TestPackageId
+            $obbFolder = $destination
             [void][IO.Directory]::CreateDirectory($obbFolder)
             [IO.File]::WriteAllText((Join-Path $obbFolder 'main.1.com.questshift.fixture.obb'), 'fixture obb')
         } else {
