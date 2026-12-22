@@ -1,0 +1,213 @@
+# QuestShift Manual QA Test Guide
+
+This guide covers the Windows and physical-headset tests that are not covered by the automated GitHub Actions suite. Work through the sections in order and record each result. Do not mark a test as passed unless you complete the stated verification.
+
+## 1. Test setup and safety
+
+Use a Windows 10 or Windows 11 PC and a Meta Quest with Developer Mode enabled. Have a known-good USB data cable, an internet connection, and enough free disk space on both devices.
+
+Use a small APK that you are legally allowed to modify. Prefer a harmless test app or a game you own that has a known-good backup. If testing OBB handling, use the matching OBB files from the same app version. Do not use your only copy of a game folder.
+
+1. Back up the original APK and OBB folder.
+2. Copy the test APK and OBB folder into a separate test directory.
+3. Record the original package ID, APK filename, OBB filenames, and file sizes.
+4. Choose a new package ID that is valid and clearly distinct from the original, such as `com.example.questshiftqa`.
+5. Make sure that package ID is not already installed on the headset.
+6. Keep the original app installed if you want to confirm that the renamed app installs separately. Do not uninstall or overwrite an app containing saves you need.
+7. Connect the Quest, wake it, and accept the USB debugging prompt. Select **Always allow** only on a PC you trust.
+
+Record the Windows version, PowerShell version, Java version, Quest model, headset OS version, and the QuestShift commit being tested.
+
+## 2. Windows folder picker
+
+Purpose: verify that the graphical folder picker opens, accepts a valid game folder, and passes the selected path to QuestShift.
+
+1. Start QuestShift using the normal launcher or the documented manual method.
+2. When prompted to choose the game folder, use the folder picker.
+3. Select the copied test directory containing the APK and, if applicable, its matching OBB folder.
+4. Confirm that QuestShift identifies the correct APK and original package ID.
+5. Cancel the picker once and confirm that cancellation is handled cleanly. It should not silently select a different folder or start processing an unintended path.
+6. Repeat with a folder that contains no APK and confirm that QuestShift reports the problem without modifying the folder.
+
+Pass criteria: the picker opens on Windows, the chosen path is used correctly, cancellation is safe, and an invalid folder produces a clear error.
+
+## 3. Java and winget installation flow
+
+Purpose: verify the launcher on a Windows system that does not already have a suitable JDK.
+
+Use a Windows test machine or clean virtual machine where Java 17 or newer is not installed. Do not uninstall Java from your everyday PC just to run this test.
+
+1. Open a fresh PowerShell window.
+2. Run the QuestShift launcher using the command in the README.
+3. Confirm that the launcher detects that a suitable JDK is missing.
+4. Accept the offered winget installation only if you intend to install Java on that test machine.
+5. Wait for winget to finish. Read any installer or Windows permission prompts.
+6. Close and reopen PowerShell if the installer changed PATH.
+7. Run `java -version` and `keytool -help` to confirm that Java and keytool are available.
+8. Confirm that the reported Java version is 17 or newer.
+9. Run the launcher again and confirm that it detects the installed JDK rather than repeatedly offering installation.
+10. Repeat with an existing Java 17+ installation, if available, and confirm that no unnecessary installation is offered.
+
+Pass criteria: missing Java is detected, the winget flow completes, the launcher recognizes the installed JDK on the next run, and Java versions below 17 are not accepted as suitable.
+
+Record whether winget was available, whether installation required a terminal restart, and any exact error text. If winget is unavailable, record that as an environment limitation rather than a QuestShift pass.
+
+## 4. Full APK decode, rename, rebuild, and signing
+
+Purpose: validate the actual Windows APK processing pipeline with a real APK.
+
+1. Start with the copied test APK, not the original backup.
+2. Run QuestShift in build-only mode using `-SkipInstall`. This prevents installation while the APK output is being checked.
+3. Select the test folder and enter the new package ID.
+4. First test the default Full rename mode, provided the new ID is not a parent or child namespace of the original ID.
+5. Let QuestShift decode, rewrite, rebuild, and sign the APK.
+6. Confirm that the run finishes successfully and creates a separate output folder.
+7. Confirm that the original APK and OBB files still exist and have unchanged hashes.
+8. Record the output APK path and its size. Confirm that the output APK is not zero bytes.
+9. Inspect the output package ID using an APK inspection tool, or install it in a later step and verify it with ADB.
+10. Repeat with ApplicationId mode using a fresh copy of the original APK.
+11. If practical, repeat with Manifest mode using another fresh copy. Treat this as a separate test because it changes fewer package references.
+12. Save the QuestShift log for each run.
+
+Pass criteria: each selected mode completes without an unhandled error, produces a non-empty APK, leaves source files unchanged, and uses the requested package ID where that mode is intended to change it.
+
+If Full mode fails, do not immediately classify all modes as failed. Record the failure and test ApplicationId and Manifest separately. Keep the decoded work directory with `-KeepWork` when investigating a failure.
+
+## 5. Verify the rebuilt APK signature
+
+Purpose: confirm that the generated APK has a valid Android signature.
+
+1. Locate `apksigner` from an installed Android SDK Build-Tools version. It is commonly found under the Android SDK's `build-tools\<version>` directory.
+2. Run the following command, replacing the path with the actual path to `apksigner.bat` and the actual output APK:
+
+```powershell
+& "C:\Path\To\Android\Sdk\build-tools\VERSION\apksigner.bat" verify --verbose --print-certs "C:\Path\To\QuestRenamed\renamed.apk"
+```
+
+3. Confirm that verification exits successfully and reports the signing certificate details.
+4. Record the signer certificate SHA-256 digest.
+5. If the APK fails verification, preserve the output and QuestShift log. Do not attempt installation until the signing problem is understood.
+6. If you rebuild the same package again, note that a different signing key can prevent an update over the earlier build. QuestShift's signing key and password file are stored under `%LOCALAPPDATA%\QuestApkRenamer\keys`. Keep this folder private and back it up securely.
+
+Pass criteria: the independent Android SDK `apksigner verify` command succeeds and prints certificate information. A successful build message alone is not sufficient proof.
+
+## 6. OBB output and filename checks
+
+Purpose: verify that OBB data is preserved and placed under the renamed package ID.
+
+1. Compare the source OBB filenames with the files in the QuestShift output.
+2. Confirm that only OBB files are copied into the renamed OBB directory.
+3. Confirm that the output OBB directory name matches the new package ID exactly.
+4. Confirm that each expected OBB file exists and has the same size as its source.
+5. Calculate and record SHA-256 hashes for the source and output OBB files.
+
+Example:
+
+```powershell
+Get-FileHash -Algorithm SHA256 "C:\Path\To\Original\main.obb"
+Get-FileHash -Algorithm SHA256 "C:\Path\To\Output\main.obb"
+```
+
+Pass criteria: every expected OBB is present, its contents match the source hash, and the output directory uses the new package ID.
+
+## 7. ADB connection and APK installation
+
+Purpose: test the actual Quest installation path.
+
+1. Connect the Quest over USB and wake the headset.
+2. Accept the USB debugging prompt if it appears.
+3. Check that ADB sees the headset:
+
+```powershell
+adb devices
+```
+
+4. Confirm that the device state is `device`, not `unauthorized` or `offline`.
+5. Run QuestShift on the test folder without `-SkipInstall`.
+6. Allow QuestShift to install the rebuilt APK and transfer its OBB data.
+7. Watch for installation errors and transfer retries. Record the complete error text if anything fails.
+8. Confirm that the new package is installed:
+
+```powershell
+adb shell pm path com.example.questshiftqa
+```
+
+Replace the example ID with the exact new package ID used in the test. A returned APK path indicates that Android Package Manager can find the installed package.
+
+Pass criteria: QuestShift completes installation, ADB reports the package as installed, and the original package remains installed when the test is intended to keep both apps.
+
+## 8. OBB transfer and headset hash verification
+
+Purpose: verify that the transferred OBB files match the PC output.
+
+1. List the OBB directory on the Quest:
+
+```powershell
+adb shell ls -l "/sdcard/Android/obb/com.example.questshiftqa/"
+```
+
+2. Confirm that every expected OBB filename is present.
+3. Compare each PC output file hash with the corresponding file on the Quest. For example:
+
+```powershell
+Get-FileHash -Algorithm SHA256 "C:\Path\To\Output\main.obb"
+adb shell sha256sum "/sdcard/Android/obb/com.example.questshiftqa/main.obb"
+```
+
+4. Compare the hexadecimal SHA-256 values. They must match exactly.
+5. If the headset shell does not provide `sha256sum`, record that limitation and use QuestShift's `-HashCheck` result as the available verification. Do not claim an independent headset hash check passed.
+6. Repeat with `-HashCheck` enabled and record whether QuestShift reports successful verification.
+
+Pass criteria: all expected files are present and every independently comparable hash matches. A successful copy message by itself does not prove file integrity.
+
+## 9. Launch and basic app behavior
+
+Purpose: confirm that the renamed app starts on the actual headset.
+
+1. Put on the Quest and open the app library.
+2. Locate the renamed app. Confirm that it appears separately from the original if the original was left installed.
+3. Launch the renamed app from the headset.
+4. Wait for the app to finish loading. Note whether it reaches its normal title screen or first usable screen.
+5. Test a basic action that does not require a purchase, online account, or irreversible save change.
+6. Close the app and launch it a second time.
+7. If it crashes or reports missing data, capture the exact on-screen message and collect a crash log where possible:
+
+```powershell
+adb logcat -b crash -d
+```
+
+8. If the app fails, repeat from a clean copy of the original APK using ApplicationId mode. Do not overwrite the previous output. Some apps depend on their original Java class names or package identity.
+9. Record whether the original app still launches normally.
+
+Pass criteria: the renamed app launches twice and reaches a usable screen without a package or OBB error. A successful installation does not count as a successful launch test.
+
+Note: some apps may refuse to work after a package ID change because of licensing, purchase checks, sign-in, online services, hard-coded package references, or signature checks. Record these as compatibility failures for that app, not automatically as QuestShift processing defects.
+
+## 10. Final test record
+
+For each test, record:
+
+- Date and time
+- QuestShift commit SHA
+- Windows version and PowerShell version
+- Java version
+- Quest model and headset OS version
+- Original and new package IDs
+- Rename mode
+- Source APK and OBB filenames
+- Output APK size
+- APK signature verification result and certificate digest
+- Source, output, and headset OBB SHA-256 values
+- ADB installation result
+- First and second launch results
+- Relevant QuestShift log and ADB error output
+- Pass, fail, blocked, or not run
+
+Use these status definitions:
+
+- **PASS**: the stated verification was completed and met its pass criteria.
+- **FAIL**: the test ran and did not meet its pass criteria.
+- **BLOCKED**: the test could not be run because of an external requirement or environment issue.
+- **NOT RUN**: the test has not been attempted.
+
+Do not combine blocked or not-run tests with passed tests in a summary. Keep the original test files, logs, and hashes until the results have been reviewed.
