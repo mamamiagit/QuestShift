@@ -339,8 +339,7 @@ function Ensure-ApktoolFrameworkMetadata {
     $cr = [string][char]13
     $crlf = $cr + $lf
     $newline = $lf
-    if ($text.Contains($crlf)) { $newline = $crlf }
-    elseif ($text.Contains($cr)) { $newline = $cr }
+    if ($text.Contains($crlf)) { $newline = $crlf } elseif ($text.Contains($cr)) { $newline = $cr }
     $hasFinalNewline = $text.EndsWith($lf) -or $text.EndsWith($cr)
 
     $rawLines = [regex]::Split($text, '\r\n|\n|\r')
