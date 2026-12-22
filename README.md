@@ -199,16 +199,30 @@ Full logs are saved in:
 
 ## Testing
 
-The script has passed maintainer-reported functional tests using a small test APK, Apktool, uber-apk-signer, and a simulated headset. Save-migration unit tests validate active-save references, JSON save files, Base64 progression/unlock payloads, and migration inventory creation. Tests covered package-ID changes, Java package relocation, OBB renaming and preservation, multiple APK selection, invalid IDs, native-code warnings, interrupted transfers, and signature-mismatch install errors.
+The following results are separated by test type. Passing automated tests does not establish compatibility with every Quest game or replace physical-headset testing.
 
-Windows GitHub Actions tests run under both Windows PowerShell 5.1 and PowerShell 7. They check script parsing, package and manifest rewriting, Java 17 detection, build-tool downloads, Windows logging, and expected missing-folder and missing-APK errors.
+**Automated GitHub Actions on the v0.1.0 target commit:**
 
-> [!NOTE]
-> The Windows tests are startup and dependency checks, not a full APK rebuild or physical-headset test. The Windows folder picker and winget installation flow, ADB installation and OBB transfer, and full APK rebuilding and signing on Windows have not yet been verified. The functional tests were run with PowerShell 7.4 on Linux. These results do not guarantee that every game can be renamed or will launch.
+- PowerShell parsing and regression tests on Windows PowerShell 5.1, PowerShell 7, and Linux PowerShell 7. Headset interactions are mocked.
+- Windows startup and dependency smoke tests.
+- Windows APK decode, package rewrite, rebuild, alignment, and signing tests using a controlled test APK in all three rename modes.
+- Independent signature verification and OBB preservation/hash checks in the Windows integration workflow.
 
-Physical Quest 2 testing has also been completed with Job Simulator (original package `com.owlchemylabs.jobsimulator`, versionCode 49). QuestShift extracted the installed APK, rebuilt it in Full mode under a new package ID, signed it, installed it, and launched it while leaving the original installation intact. Follow-up testing confirmed that a job could be launched and progress survived normal app exit/relaunch and a full headset restart. No public OBB files were present, so OBB transfer was not part of this test. See the Job Simulator record in the manual QA guide.
+These Windows integration tests use a test APK. They do not establish that a rebuilt app will install or run correctly on a physical Quest headset.
 
-A separate physical Quest 2 BONELAB test on December 22, 2026 confirmed that the renamed package launched, loaded levels and built-in mods, and could load the original 100% campaign save when the active save was selected. A later settings change created a new save with progression and unlock payloads byte-for-byte identical to the original. This test identified why save migration must include the source settings.json active-save pointer, not only the Saves directory. The new -MigrateSaves workflow is covered by automated tests but still requires a separate physical-headset run.
+**Save migration test coverage:**
+
+- Automated tests check save-file inventory, JSON save data, Base64 progression/unlock payload handling, and active-save references.
+- The tests do not execute the complete migration transfer, destination backup, SHA-256 verification, or rollback process.
+- The `-MigrateSaves` workflow has not been validated end to end on a physical headset. Treat it as experimental, keep an independent backup, and do not rely on it for irreplaceable saves.
+
+**Physical Quest 2 testing recorded on earlier development builds, not re-run on the v0.1.0 commit:**
+
+- **Job Simulator:** The renamed app was installed and launched. A job was completed, and progress remained after normal exit/relaunch and a full headset restart. No public OBB files were present, so this did not test OBB transfer.
+- **BONELAB:** The renamed app launched, loaded a level, and its two public OBB files were transferred with SHA-256 verification. Save compatibility was checked using manually copied save files and settings, not QuestShift's automated `-MigrateSaves` workflow.
+
+**Not yet verified or not recorded on physical hardware:** the Windows folder picker, Java/winget installation flow, end-to-end automated save migration, and interrupted-transfer recovery. The physical tests above cover specific game versions and one Quest 2. They do not guarantee that other games will work.
+
 
 ## Manual QA guide
 
