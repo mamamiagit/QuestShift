@@ -30,14 +30,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android build tools
+      - name: Install Android command-line tools and build tools
         shell: pwsh
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          if ($LASTEXITCODE -ne 0) { throw 'Android SDK installation failed.' }
+          $sdkRoot = Join-Path $env:RUNNER_TEMP 'android-sdk'
+          $toolsRoot = Join-Path $sdkRoot 'cmdline-tools'
+          $latest = Join-Path $toolsRoot 'latest'
+          New-Item -ItemType Directory -Path $latest -Force | Out-Null
+          $archive = Join-Path $env:RUNNER_TEMP 'commandlinetools-win.zip'
+          Invoke-WebRequest -Uri 'https://dl.google.com/android/repository/commandlinetools-win-11076708_latest.zip' -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP -Force
+          Copy-Item -Path (Join-Path $env:RUNNER_TEMP 'cmdline-tools\*') -Destination $latest -Recurse -Force
+          $env:ANDROID_HOME = $sdkRoot
+          "ANDROID_HOME=$sdkRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$latest\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          $sdkmanager = Join-Path $latest 'bin\sdkmanager.bat'
+          1..20 | ForEach-Object { 'y' } | & $sdkmanager --licenses
+          if ($LASTEXITCODE -ne 0) { throw 'Android SDK license acceptance failed.' }
+          & $sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Android SDK build-tools installation failed.' }
 
       - name: Create a controlled single-APK fixture
         shell: pwsh
@@ -117,7 +128,6 @@ jobs:
         with:
           name: questshift-windows-integration
           path: |
-            ${{ env.LOCALAPPDATA }}\QuestApkRenamer\logs\*.log
             ${{ runner.temp }}\questshift-output\**
           if-no-files-found: warn
           retention-days: 14
