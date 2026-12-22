@@ -23,7 +23,11 @@ function Test-JavaJdk {
     foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate) {
             $keytool = Join-Path (Split-Path -Parent $candidate) 'keytool.exe'
-            if (Test-Path -LiteralPath $keytool) { return $true }
+            if (-not (Test-Path -LiteralPath $keytool)) { continue }
+            $versionOutput = @(& $candidate -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            if ($versionOutput -match 'version\s+"(?<major>\d+)' -and [int]$Matches['major'] -ge 17) {
+                return $true
+            }
         }
     }
     return $false
@@ -31,7 +35,7 @@ function Test-JavaJdk {
 
 try {
     if (-not (Test-JavaJdk)) {
-        Write-Host 'Java JDK 17 is required but was not found.' -ForegroundColor Yellow
+        Write-Host 'Java JDK 17 or newer is required but was not found.' -ForegroundColor Yellow
         $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
         if (-not $winget) {
             throw 'Windows Package Manager (winget) was not found. Install Java 17 JDK from https://adoptium.net/temurin/releases/ and run this command again.'
