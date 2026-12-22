@@ -228,7 +228,47 @@ Pass criteria: the renamed app launches twice and reaches a usable screen withou
 
 Note: some apps may refuse to work after a package ID change because of licensing, purchase checks, sign-in, online services, hard-coded package references, or signature checks. Record these as compatibility failures for that app, not automatically as QuestShift processing defects.
 
-## 12. Final test record
+## 12.1 Recorded physical Quest 2 validation (December 22, 2026)
+
+This record documents a completed physical test of the installed-app workflow using Job Simulator. The original installation was kept on the headset.
+
+Environment and source:
+- Headset: Meta Quest 2.
+- ADB device state: connected and authorized.
+- Original app: `com.owlchemylabs.jobsimulator`, version 1.4.0.6515, versionCode 49.
+- Source: APK extracted directly from the installed Quest app.
+- Extracted APK size reported by QuestShift: approximately 959 MB.
+- QuestShift revision tested: `0d57b2125d19c1b4863e173d4e4312f695a431f6`.
+- Windows version, headset OS version, and Java version were not recorded.
+
+Observed results:
+- PASS: QuestShift detected the connected Quest 2.
+- PASS: extracted the installed app's base APK.
+- PASS: detected no public OBB folder and continued with an APK-only build.
+- PASS: detected no public Android/data folder. This does not establish that private app data or downloaded assets are absent.
+- PASS: imported the Quest's `framework-res.apk` into Apktool's framework cache.
+- PASS: Full mode rebuilt the APK with the requested package ID.
+- PASS: signed and verified the rebuilt APK.
+- PASS: installed the renamed APK on the Quest.
+- PASS: verified the installed package ID using the headset's package manager.
+- PASS: launched the renamed app and reached the Job Simulator tutorial.
+- PASS: launched a second renamed build using the direct installed-app workflow and confirmed it also reached the tutorial.
+- PASS: original Job Simulator installation remained installed and untouched.
+
+Test package IDs:
+- First launch test: `com.questshift.jobsimulator`.
+- Full direct-extraction installation test: `com.questshift.jobsimulator.installtest`.
+
+Limitations and remaining checks:
+- The controller's menu button was broken, preventing completion of the tutorial. Tutorial completion, normal gameplay, save behavior, permissions, and later-session relaunch behavior remain BLOCKED / NOT RUN.
+- No public OBB or Android/data folder was found. Private app data under `/data/user/0` was not accessible through normal ADB, so this test does not prove that all app assets are contained in the APK.
+- OBB transfer integrity was not exercised because this app exposed no public OBB files.
+- The successful launch validates this specific app and headset combination. It does not establish compatibility with every Quest app.
+
+Relevant local log from the complete build-and-install run:
+`run_20261222_133728_924_ec459c91.log` (stored on the test PC, not included in the repository).
+
+## 13. Final test record
 
 For each test, record:
 
