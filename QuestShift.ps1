@@ -360,9 +360,6 @@ function Ensure-ApktoolFrameworkMetadata {
 
     $changed = $false
     if ($section -lt 0) {
-        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne '') {
-            [void]$lines.Add('')
-        }
         [void]$lines.Add('usesFramework:')
         [void]$lines.Add('  ids:')
         [void]$lines.Add('  - 1')
