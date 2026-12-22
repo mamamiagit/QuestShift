@@ -77,7 +77,7 @@ function Start-Step {
     $script:Current = $Name
     $script:Summary[$Name] = 'NOT FINISHED'
     $pct = [Math]::Min(100, [int](100 * ($script:StepNo - 1) / $script:StepMax))
-    Write-Progress -Id 1 -Activity 'Quest APK rename' -Status $Name -PercentComplete $pct
+    Write-Progress -Id 1 -Activity 'Quest Shift' -Status $Name -PercentComplete $pct
     Write-Log ''
     Write-Log ("[{0}/{1}] {2}" -f $script:StepNo, $script:StepMax, $Name) 'Cyan'
 }
@@ -782,7 +782,7 @@ try {
     Write-Log "ERROR during '$($script:Current)': $($_.Exception.Message)" 'Red'
     Write-Log $_.ScriptStackTrace -FileOnly
 } finally {
-    Write-Progress -Id 1 -Activity 'Quest APK rename' -Completed
+    Write-Progress -Id 1 -Activity 'Quest Shift' -Completed
     Write-Log ''
     Write-Log '=================== SUMMARY ===================' 'White'
     foreach ($k in $script:Summary.Keys) {
