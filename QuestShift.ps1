@@ -944,6 +944,10 @@ try {
     }
     $finalApk = Join-Path $out "$new.apk"
     [IO.File]::Copy($signed[0].FullName, $finalApk, $false)
+    if ((Get-FileHash -LiteralPath $signed[0].FullName -Algorithm SHA256).Hash -ne
+        (Get-FileHash -LiteralPath $finalApk -Algorithm SHA256).Hash) {
+        throw 'The copied output APK failed SHA-256 verification.'
+    }
     Complete-Step "manifest package is $new"
 
     # ---------- copy OBBs
@@ -955,6 +959,10 @@ try {
         Write-Log "      $($item.Rel)"
         [IO.File]::Copy($item.Source, $dest, $false)
         if ((Get-Item -LiteralPath $dest).Length -ne $item.Length) { throw "Copy is incomplete: $dest" }
+        if ((Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash -ne
+            (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash) {
+            throw "Copied OBB failed SHA-256 verification: $dest"
+        }
     }
     Complete-Step "$($plan.Count) file(s)"
 
