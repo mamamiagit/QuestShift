@@ -154,7 +154,7 @@ Full logs are saved in:
 
 The script has passed maintainer-reported functional tests using a small test APK, Apktool, uber-apk-signer, and a simulated headset. Tests covered package-ID changes, Java package relocation, OBB renaming and preservation, multiple APK selection, invalid IDs, native-code warnings, interrupted transfers, and signature-mismatch install errors.
 
-Windows GitHub Actions smoke tests passed under both Windows PowerShell 5.1 and PowerShell 7. They check script startup, Java 17 setup, build-tool downloads, Windows logging, and expected folder-validation behavior.
+Windows GitHub Actions tests run under both Windows PowerShell 5.1 and PowerShell 7. They check script parsing, package and manifest rewriting, Java 17 detection, build-tool downloads, Windows logging, and expected missing-folder and missing-APK errors.
 
 > [!NOTE]
 > The Windows tests are startup and dependency checks, not a full APK rebuild or physical-headset test. The Windows folder picker, launcher Java detection and winget flow, ADB installation and OBB transfer, and full APK rebuilding and signing on Windows have not yet been verified. The functional tests were run with PowerShell 7.4 on Linux. These results do not guarantee that every game can be renamed or will launch.
