@@ -88,7 +88,23 @@ jobs:
             $path = Join-Path $env:LOCALAPPDATA ('QuestApkRenamer\tools\' + $file)
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing dependency: $file" }
           }
-          Write-Host 'Windows runtime smoke test passed.'
+          $emptyFolder = Join-Path $env:TEMP ('qar-empty-folder-' + [guid]::NewGuid().ToString('N'))
+          [void][IO.Directory]::CreateDirectory($emptyFolder)
+          try {
+            $emptyArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $emptyFolder
+            $emptyProcess = Start-Process -FilePath $engine -ArgumentList $emptyArgs -Wait -PassThru
+            if ($emptyProcess.ExitCode -ne 1) {
+              throw "Expected controlled no-APK exit code 1, got $($emptyProcess.ExitCode)."
+            }
+            $latestLog = Get-ChildItem -LiteralPath $logRoot -Filter 'run_*.log' -File |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if (-not $latestLog -or (Get-Content -LiteralPath $latestLog.FullName -Raw) -notmatch 'No \.apk file found') {
+              throw 'The application did not report the expected no-APK validation error.'
+            }
+          } finally {
+            Remove-Item -LiteralPath $emptyFolder -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host 'Windows runtime smoke and input-validation tests passed.'
 
   windows-runtime-powershell-7:
     name: Windows runtime smoke (powershell-7)
@@ -120,4 +136,20 @@ jobs:
             $path = Join-Path $env:LOCALAPPDATA ('QuestApkRenamer\tools\' + $file)
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing dependency: $file" }
           }
-          Write-Host 'Windows runtime smoke test passed.'
+          $emptyFolder = Join-Path $env:TEMP ('qar-empty-folder-' + [guid]::NewGuid().ToString('N'))
+          [void][IO.Directory]::CreateDirectory($emptyFolder)
+          try {
+            $emptyArgs = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $emptyFolder
+            $emptyProcess = Start-Process -FilePath $engine -ArgumentList $emptyArgs -Wait -PassThru
+            if ($emptyProcess.ExitCode -ne 1) {
+              throw "Expected controlled no-APK exit code 1, got $($emptyProcess.ExitCode)."
+            }
+            $latestLog = Get-ChildItem -LiteralPath $logRoot -Filter 'run_*.log' -File |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if (-not $latestLog -or (Get-Content -LiteralPath $latestLog.FullName -Raw) -notmatch 'No \.apk file found') {
+              throw 'The application did not report the expected no-APK validation error.'
+            }
+          } finally {
+            Remove-Item -LiteralPath $emptyFolder -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          Write-Host 'Windows runtime smoke and input-validation tests passed.'
