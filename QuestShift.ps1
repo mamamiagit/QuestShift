@@ -278,6 +278,34 @@ function Invoke-Apktool {
     if ($r.Code -ne 0) { throw "apktool failed to $What.`n$(Get-Tail $r)" }
 }
 
+# Apktool needs Android's framework resource table to rebuild even a minimal APK.
+# Use the SDK copy instead of an empty private framework directory.
+function Initialize-ApktoolFramework {
+    $sdkRoots = @()
+    if ($env:ANDROID_HOME) { $sdkRoots += $env:ANDROID_HOME }
+    if ($env:ANDROID_SDK_ROOT) { $sdkRoots += $env:ANDROID_SDK_ROOT }
+    if ($env:LOCALAPPDATA) { $sdkRoots += (Join-Path $env:LOCALAPPDATA 'Android\Sdk') }
+    $frameworkApks = @()
+    foreach ($root in @($sdkRoots | Select-Object -Unique)) {
+        $platforms = Join-Path $root 'platforms'
+        if (Test-Path -LiteralPath $platforms -PathType Container) {
+            $frameworkApks += @(Get-ChildItem -LiteralPath $platforms -Directory -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending | ForEach-Object {
+                    $candidate = Join-Path $_.FullName 'data\res\framework-res.apk'
+                    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $candidate }
+                })
+        }
+    }
+    $frameworkApk = @($frameworkApks | Select-Object -First 1)
+    if (-not $frameworkApk.Count) {
+        throw 'Android framework resources were not found. Install an Android SDK Platform (for example, Android 35) with its framework-res.apk, then set ANDROID_HOME or ANDROID_SDK_ROOT. Android Studio SDK Manager can install the platform.'
+    }
+    [void][IO.Directory]::CreateDirectory($script:Framework)
+    Write-Log "      Installing Android framework resources from $frameworkApk ..."
+    $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, 'if', $frameworkApk, '-p', $script:Framework)
+    if ($r.Code -ne 0) { throw "Could not install Android framework resources for Apktool.`n$(Get-Tail $r)" }
+}
+
 # Decode only the manifest/resources and report what the APK really contains.
 function Get-ApkInfo {
     param([string]$Apk, [string]$OutDir)
@@ -568,6 +596,7 @@ try {
     Find-Java
     $script:ApktoolJar = Get-VerifiedFile $Apktool
     $signerJar = Get-VerifiedFile $Signer
+    Initialize-ApktoolFramework
     $serial = $null
     if (-not $SkipInstall) { $script:Adb = Find-Adb }
     Complete-Step 'Java, apktool, signer ready'
