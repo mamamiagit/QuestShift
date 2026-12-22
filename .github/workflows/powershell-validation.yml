@@ -3,13 +3,13 @@ name: PowerShell validation
 on:
   push:
     paths:
-      - 'Rename-QuestApk.ps1'
-      - 'launcher.ps1'
+      - 'QuestShift.ps1'
+      - 'QuestShift-Launcher.ps1'
       - '.github/workflows/powershell-validation.yml'
   pull_request:
     paths:
-      - 'Rename-QuestApk.ps1'
-      - 'launcher.ps1'
+      - 'QuestShift.ps1'
+      - 'QuestShift-Launcher.ps1'
       - '.github/workflows/powershell-validation.yml'
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ jobs:
       - name: Parse app and launcher with Windows PowerShell 5.1
         shell: powershell
         run: |
-          foreach ($file in @('Rename-QuestApk.ps1', 'launcher.ps1')) {
+          foreach ($file in @('QuestShift.ps1', 'QuestShift-Launcher.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
@@ -43,7 +43,7 @@ jobs:
       - name: Parse app and launcher with PowerShell 7
         shell: pwsh
         run: |
-          foreach ($file in @('Rename-QuestApk.ps1', 'launcher.ps1')) {
+          foreach ($file in @('QuestShift.ps1', 'QuestShift-Launcher.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
@@ -71,7 +71,7 @@ jobs:
       - name: Run startup and dependency smoke test
         shell: powershell
         run: |
-          $scriptPath = (Resolve-Path .\Rename-QuestApk.ps1).Path
+          $scriptPath = (Resolve-Path .\QuestShift.ps1).Path
           $probe = Join-Path $env:TEMP ('qar-missing-folder-' + [guid]::NewGuid().ToString('N'))
           $args = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $probe
           $engine = 'powershell.exe'
@@ -103,7 +103,7 @@ jobs:
       - name: Run startup and dependency smoke test
         shell: pwsh
         run: |
-          $scriptPath = (Resolve-Path .\Rename-QuestApk.ps1).Path
+          $scriptPath = (Resolve-Path .\QuestShift.ps1).Path
           $probe = Join-Path $env:TEMP ('qar-missing-folder-' + [guid]::NewGuid().ToString('N'))
           $args = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -GameFolder "{1}" -NewPackageId com.test.invalid -SkipInstall' -f $scriptPath, $probe
           $engine = 'pwsh.exe'
