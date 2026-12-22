@@ -2647,7 +2647,8 @@ try {
 }
 exit $exitCode) {
                 $values = @()
-                foreach ($value in ($Matches[1] -split ',')) {
+                $inlineValues = $Matches[1]
+                foreach ($value in ($inlineValues -split ',')) {
                     $value = $value.Trim()
                     if ($value -match '^\d+
     param([string]$Apk, [string]$OutDir)
@@ -3802,7 +3803,7 @@ exit $exitCode) {
 
     if ($changed) {
         $result = $lines -join $newline
-        if ($hasFinalNewline -or $changed) { $result += $newline }
+        if ($hasFinalNewline) { $result += $newline }
         [IO.File]::WriteAllText($Path, $result, (New-Object System.Text.UTF8Encoding($false)))
     }
     return $changed
