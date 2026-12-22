@@ -42,7 +42,7 @@ $script:ToolDir  = Join-Path $AppRoot 'tools'
 $script:KeyDir   = Join-Path $AppRoot 'keys'
 $script:LogDir   = Join-Path $AppRoot 'logs'
 foreach ($d in $ToolDir, $KeyDir, $LogDir) { [void][IO.Directory]::CreateDirectory($d) }
-$script:LogFile  = Join-Path $LogDir ('run_{0:yyyyMMdd_HHmmss}.log' -f (Get-Date))
+$script:LogFile  = Join-Path $LogDir ('run_{0:yyyyMMdd_HHmmss_fff}_{1}.log' -f (Get-Date), ([guid]::NewGuid().ToString('N').Substring(0, 8)))
 $script:Summary  = New-Object System.Collections.Specialized.OrderedDictionary
 $script:StepNo   = 0
 $script:StepMax  = 10
