@@ -655,7 +655,7 @@ try {
             # Loose OBBs (not in a package-named folder): take only the .obb files.
             $obbFiles = @(Get-ChildItem -LiteralPath $obbRoot -File -Filter '*.obb')
         } else {
-            $obbFiles = @(Get-ChildItem -LiteralPath $obbRoot -Recurse -File | Where-Object { $_.Extension -ne '.apk' })
+            $obbFiles = @(Get-ChildItem -LiteralPath $obbRoot -Recurse -File | Where-Object { $_.Extension -eq '.obb' })
         }
     }
 
