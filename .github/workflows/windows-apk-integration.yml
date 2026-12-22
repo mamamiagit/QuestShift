@@ -62,13 +62,18 @@ jobs:
           New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
           & $sevenZip x $frameworkDeb "-o$packageRoot" -y | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Android framework resource package.' }
-          $dataArchive = Join-Path $packageRoot 'data.tar.xz'
-          if (-not (Test-Path -LiteralPath $dataArchive -PathType Leaf)) { throw 'Debian framework package is missing data.tar.xz.' }
-          & $sevenZip x $dataArchive "-o$packageRoot" -y | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'Could not decompress Debian framework resources.' }
-          $dataTar = Join-Path $packageRoot 'data.tar'
-          if (-not (Test-Path -LiteralPath $dataTar -PathType Leaf)) { throw 'Debian framework package is missing data.tar.' }
-          & $sevenZip x $dataTar "-o$packageRoot" -y | Out-Host
+          # 7-Zip unwraps the .deb and decompresses the nested xz stream, leaving data.tar.
+          $dataTarItem = Get-ChildItem -LiteralPath $packageRoot -Filter 'data.tar' -Recurse -File | Select-Object -First 1
+          if (-not $dataTarItem) {
+            $dataArchiveItem = Get-ChildItem -LiteralPath $packageRoot -Filter 'data.tar.xz' -Recurse -File | Select-Object -First 1
+            if ($dataArchiveItem) {
+              & $sevenZip x $dataArchiveItem.FullName "-o$packageRoot" -y | Out-Host
+              if ($LASTEXITCODE -ne 0) { throw 'Could not decompress Debian framework resources.' }
+              $dataTarItem = Get-ChildItem -LiteralPath $packageRoot -Filter 'data.tar' -Recurse -File | Select-Object -First 1
+            }
+          }
+          if (-not $dataTarItem) { throw 'Could not locate the Debian framework data archive after extraction.' }
+          & $sevenZip x $dataTarItem.FullName "-o$packageRoot" -y | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'Could not extract Debian framework resource files.' }
           $sourceFrameworkItem = Get-ChildItem -LiteralPath $packageRoot -Filter 'framework-res.apk' -Recurse -File | Select-Object -First 1
           if (-not $sourceFrameworkItem) { throw 'Debian package did not contain framework-res.apk.' }
