@@ -68,7 +68,8 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 
 - Renames the OBB folder to match the new package ID.
 - Preserves the original OBB files.
-- Can verify transferred OBB files with the optional `-HashCheck` setting.
+- Verifies every transferred OBB with SHA-256 using the headset's `sha256sum` command. Transfers fail closed if a remote hash cannot be checked.
+- Verifies copied APK and OBB outputs with SHA-256.
 
 ### Installation
 
@@ -85,7 +86,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 - Keeps signing keys under `%LOCALAPPDATA%\QuestApkRenamer\keys`.
 
 > [!IMPORTANT]
-> Back up your signing keys. Updating a renamed app without uninstalling it requires the same signing key. The key and its password file are stored under `%LOCALAPPDATA%\QuestApkRenamer\keys`. The password file is plain text, so protect that folder and do not share it publicly.
+> Back up both `quest-rename.jks` and `quest-rename.pass.txt` from `%LOCALAPPDATA%\QuestApkRenamer\keys`. Updating a renamed app without uninstalling it requires the same signing key. The password file is plain text, so protect that folder and do not share it publicly. If either file is lost, restore the matching backup pair. A newly generated key cannot update an app signed with the old key. If no backup exists, back up app data before uninstalling the renamed app and installing a newly signed build.
 
 ## Options
 
@@ -106,7 +107,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 - The renamed app installs separately from the original and starts with separate save data.
 - Store license checks, online play, purchases, and sign-in may not work with a new package ID.
 - Some games check their package name or signature and may refuse to start.
-- Split APK sets are not supported.
+- Split APK sets are not supported. Common `base.apk`, `split_config*.apk`, `config*.apk`, and `split_*.apk` layouts are detected and rejected before rebuilding.
 - The default Full mode also renames Java packages. Native code can depend on the original class names, so the tool may recommend ApplicationId mode instead.
 - Full mode does not support changing to a parent or child namespace of the original package ID. Use ApplicationId or Manifest mode for that case, or choose a separate namespace.
 
