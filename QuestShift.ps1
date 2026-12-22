@@ -164,7 +164,7 @@ function Find-Java {
         } finally {
             $ErrorActionPreference = $versionPreference
         }
-        if ($versionOutput -match 'version\s+"(?<major>\d+)')
+        if ($versionOutput -match 'version\s+"(?<major>\d+)') {
             $major = [int]$Matches['major']
             if ($major -ge 17) {
                 $script:Java = $java
