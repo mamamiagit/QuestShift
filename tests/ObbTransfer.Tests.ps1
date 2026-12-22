@@ -38,7 +38,7 @@ function Invoke-Native {
         return [pscustomobject]@{ Code=0; Text='pushed'; Lines=@('pushed') }
     }
     if ($Arguments.Count -ge 4 -and $Arguments[2] -eq 'shell') {
-        $command = $Arguments[2]
+        $command = $Arguments[3]
         $paths = [regex]::Matches($command,"'([^']*)'") | ForEach-Object { $_.Groups[1].Value }
         if ($command -match '^mkdir -p ') { return [pscustomobject]@{Code=0;Text='';Lines=@()} }
         if ($command -match '^stat -c %s ') {
