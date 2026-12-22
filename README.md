@@ -161,4 +161,4 @@ Windows GitHub Actions smoke tests passed under both Windows PowerShell 5.1 and 
 
 ## License
 
-See the repository's license file for licensing information.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text.
