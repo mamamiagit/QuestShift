@@ -322,7 +322,7 @@ function Get-InstalledPackageSource {
     $remoteData = "/sdcard/Android/data/$PackageId"
     $dataCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'ls', '-la', $remoteData)
     if ($dataCheck.Code -eq 0) {
-        Write-Log '      NOTE: Public Android/data files exist for this app. QuestShift does not copy this folder. The app may rely on downloaded files stored there.' 'Yellow'
+        Write-Log '      NOTE: Public Android/data files exist. Save files are not copied by default. Use -MigrateSaves to transfer Saves and recognized save-selection settings; other app data remains untouched.' 'Yellow'
     } else {
         Write-Log '      No public Android/data folder was found.' 'Gray'
     }
@@ -803,7 +803,7 @@ function Get-SaveMigrationInventory {
         $saveFiles = @(Get-ChildItem -LiteralPath $savesPath -Recurse -File)
     }
     $files = @($saveFiles)
-    foreach ($item in $items | Where-Object { -not $_.PSIsContainer }) { $files += $item }
+    foreach ($item in @($items | Where-Object { -not $_.PSIsContainer })) { $files += $item }
 
     if (-not $files.Count) {
         throw "No Saves folder or recognized save settings were found in '$LocalFilesRoot'."
@@ -850,6 +850,11 @@ function Copy-QuestSaveData {
 
     $sourceFiles = "/sdcard/Android/data/$SourcePackageId/files"
     $targetFiles = "/sdcard/Android/data/$TargetPackageId/files"
+    [void](IO.Directory::CreateDirectory($LocalRoot))
+    $stopSource = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $SourcePackageId)
+    if ($stopSource.Code -ne 0) { throw "Could not stop the original app before reading its saves. $($stopSource.Text)" }
+    $stopTarget = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $TargetPackageId)
+    if ($stopTarget.Code -ne 0) { throw "Could not stop the renamed app before migrating saves. $($stopTarget.Text)" }
     $sourceSaves = "$sourceFiles/Saves"
     $probe = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -d $(ConvertTo-ShellArg $sourceSaves) && echo EXISTS")
     if ($probe.Code -ne 0 -or $probe.Text -notmatch 'EXISTS') {
@@ -857,7 +862,6 @@ function Copy-QuestSaveData {
         return $false
     }
 
-    [void][IO.Directory]::CreateDirectory($LocalRoot)
     $pull = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $sourceSaves, $LocalRoot)
     if ($pull.Code -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $LocalRoot 'Saves') -PathType Container)) {
         throw "Could not retrieve the original Saves folder. $($pull.Text)"
@@ -907,8 +911,6 @@ function Copy-QuestSaveData {
         throw 'Save migration was cancelled before changing the destination.'
     }
 
-    [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $SourcePackageId))
-    [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $TargetPackageId))
     $mkdir = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mkdir -p $(ConvertTo-ShellArg $targetFiles)")
     if ($mkdir.Code -ne 0) { throw "Could not prepare the renamed app's files directory. $($mkdir.Text)" }
 
@@ -961,11 +963,17 @@ function Copy-QuestSaveData {
         }
     } catch {
         Write-Log '      Save migration failed. Restoring the renamed app data from its backup.' 'Red'
+        $rollbackErrors = @()
         foreach ($name in $installed) {
-            [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', "rm -rf $(ConvertTo-ShellArg ($targetFiles + '/' + $name))"))
+            $remove = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "rm -rf $(ConvertTo-ShellArg ($targetFiles + '/' + $name))")
+            if ($remove.Code -ne 0) { $rollbackErrors += "Could not remove partial $name: $($remove.Text)" }
         }
         foreach ($name in $backedUp) {
-            [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv $(ConvertTo-ShellArg ($backupRoot + '/' + $name)) $(ConvertTo-ShellArg ($targetFiles + '/' + $name))"))
+            $restore = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv $(ConvertTo-ShellArg ($backupRoot + '/' + $name)) $(ConvertTo-ShellArg ($targetFiles + '/' + $name))")
+            if ($restore.Code -ne 0) { $rollbackErrors += "Could not restore $name: $($restore.Text)" }
+        }
+        if ($rollbackErrors.Count) {
+            throw ("Save migration failed and automatic rollback was incomplete. Keep the original installation. Destination backup: {0}. Rollback errors: {1}" -f $backupRoot, ($rollbackErrors -join '; '))
         }
         throw
     }

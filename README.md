@@ -31,6 +31,14 @@ Only run the launcher if you trust the repository's current contents. It downloa
 
 ### Manual method
 
+For an app already installed on the Quest, save migration can be enabled explicitly:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\QuestShift.ps1 -InstalledPackageId com.example.original -NewPackageId com.example.renamed -MigrateSaves
+```
+
+QuestShift will ask you to confirm that the original game was closed normally, inventory the save files and active-save setting, check storage, and ask before changing the renamed installation.
+
 1. Download `QuestShift.ps1` and `QuestShift-Launcher.ps1` from this repository.
 2. Install Java JDK 17 if it is not already installed.
 3. Open PowerShell in the folder containing the script.
