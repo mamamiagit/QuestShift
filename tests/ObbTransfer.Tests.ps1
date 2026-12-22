@@ -30,14 +30,14 @@ function Get-TestHash {
 function Invoke-Native {
     param([string]$Exe,[string[]]$Arguments)
     [void]$script:NativeCalls.Add(@($Arguments))
-    if ($Arguments.Count -ge 4 -and $Arguments[1] -eq 'push') {
+    if ($Arguments.Count -ge 5 -and $Arguments[2] -eq 'push') {
         $local = $Arguments[2]; $remote = $Arguments[3]
         $bytes = [IO.File]::ReadAllBytes($local)
         if ($script:CorruptNextPush) { $bytes[0] = $bytes[0] -bxor 255; $script:CorruptNextPush = $false }
         $script:RemoteFiles[$remote] = $bytes
         return [pscustomobject]@{ Code=0; Text='pushed'; Lines=@('pushed') }
     }
-    if ($Arguments.Count -ge 4 -and $Arguments[1] -eq 'shell') {
+    if ($Arguments.Count -ge 4 -and $Arguments[2] -eq 'shell') {
         $command = $Arguments[2]
         $paths = [regex]::Matches($command,"'([^']*)'") | ForEach-Object { $_.Groups[1].Value }
         if ($command -match '^mkdir -p ') { return [pscustomobject]@{Code=0;Text='';Lines=@()} }
@@ -80,7 +80,7 @@ try {
     Send-ObbFile -Serial 'test-serial' -Local $local -Remote $remote
     Assert-True 'OBB staged transfer creates the final file' $script:RemoteFiles.ContainsKey($remote)
     Assert-True 'OBB staged transfer preserves exact bytes' ((Get-TestHash $script:RemoteFiles[$remote]) -eq (Get-FileHash -LiteralPath $local -Algorithm SHA256).Hash)
-    $pushCalls = @($script:NativeCalls | Where-Object { $_[1] -eq 'push' })
+    $pushCalls = @($script:NativeCalls | Where-Object { $_[2] -eq 'push' })
     Assert-True 'OBB is pushed to a unique staging filename' ($pushCalls.Count -eq 1 -and $pushCalls[0][3] -match '\.questshift-part-')
     Assert-True 'Staging file is removed after promotion' (@($script:RemoteFiles.Keys | Where-Object { $_ -match '\.questshift-part-' }).Count -eq 0)
 
