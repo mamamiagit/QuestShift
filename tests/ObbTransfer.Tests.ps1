@@ -56,7 +56,7 @@ function Invoke-Native {
         if ($command -match '^mv -f ') {
             if ($paths.Count -ne 2 -or -not $script:RemoteFiles.ContainsKey($paths[0])) { return [pscustomobject]@{Code=1;Text='source missing';Lines=@('source missing')} }
             $script:RemoteFiles[$paths[1]] = $script:RemoteFiles[$paths[0]]
-            $script:RemoteFiles.Remove($paths[0])
+            [void]$script:RemoteFiles.Remove($paths[0])
             return [pscustomobject]@{Code=0;Text='';Lines=@()}
         }
         if ($command -match '^rm -f ') {
