@@ -836,12 +836,6 @@ try {
     Write-Log '=== QuestShift APK package renamer ===' 'White'
     Write-Log 'Your original files are only read. Everything new goes to a separate output folder.'
     Write-Log "Log file: $($script:LogFile)"
-    if ($SkipInstall) { $script:StepMax = 7 }
-
-    Start-Step 'Check tools'
-    Find-Java
-    $script:ApktoolJar = Get-VerifiedFile $Apktool
-    $signerJar = Get-VerifiedFile $Signer
     $serial = $null
     $sourceChoice = $null
     if (-not $GameFolder -and -not $InstalledPackageId) {
@@ -850,7 +844,16 @@ try {
             'A game already installed on the connected Quest')
     }
     $needsHeadset = (-not $SkipInstall) -or [bool]$InstalledPackageId -or ($sourceChoice -eq 1)
-    if ($SkipInstall -and $needsHeadset) { $script:StepMax = 8 }
+    if ($SkipInstall) {
+        $script:StepMax = if ($needsHeadset) { 8 } else { 7 }
+    } else {
+        $script:StepMax = 10
+    }
+
+    Start-Step 'Check tools'
+    Find-Java
+    $script:ApktoolJar = Get-VerifiedFile $Apktool
+    $signerJar = Get-VerifiedFile $Signer
     if ($needsHeadset) { $script:Adb = Find-Adb }
     Complete-Step 'Java, apktool, signer ready'
 
@@ -1021,8 +1024,6 @@ try {
         if (Ensure-ApktoolFrameworkMetadata -Path $apktoolYml) {
             Write-Log '      Added Android framework ID 1 to apktool.yml for manifest linking.'
         }
-        $frameworkMetadata = @(Get-Content -LiteralPath $apktoolYml | Select-String -Pattern 'usesFramework|ids:|tag:' -Context 0, 2)
-        Write-Log ("      Decoded framework metadata: " + (($frameworkMetadata | ForEach-Object { $_.ToString() }) -join ' | '))
     }
 
     $mode = $RenameMode
@@ -1153,8 +1154,13 @@ try {
         if ($script:Summary[$k] -notlike 'OK*') { $color = 'Red' }
         Write-Log ('{0,-48} {1}' -f $k, $script:Summary[$k]) $color
     }
-    if ($exitCode -eq 0) { Write-Log 'RESULT: SUCCESS. On the Quest, look under Library > Unknown Sources.' 'Green' }
-    else { Write-Log 'RESULT: FAILED (or interrupted). Original files were not changed.' 'Red' }
+    if ($exitCode -eq 0 -and $SkipInstall) {
+        Write-Log 'RESULT: SUCCESS. APK built and verified, but not installed because -SkipInstall was specified.' 'Green'
+    } elseif ($exitCode -eq 0) {
+        Write-Log 'RESULT: SUCCESS. On the Quest, look under Library > Unknown Sources.' 'Green'
+    } else {
+        Write-Log 'RESULT: FAILED (or interrupted). Original files were not changed.' 'Red'
+    }
     if ($out -and (Test-Path -LiteralPath $out)) {
         Write-Log "Output folder: $out"
     }
