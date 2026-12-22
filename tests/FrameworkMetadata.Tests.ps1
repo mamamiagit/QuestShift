@@ -119,7 +119,7 @@ Write-Host 'All QuestShift framework metadata tests passed.'
 
 Write-Host 'All QuestShift framework metadata tests passed.'
 )
-    Assert-True 'Following top-level metadata remains outside usesFramework' ($text -match '(?ms)usesFramework:\s+ids:\s+- 1\s+tag: null\s+versionInfo:')
+    Assert-True 'Following top-level metadata remains outside usesFramework' ($text -match '(?ms)usesFramework:\s+ids:\s+- 1\s+versionInfo:')
 
     $emptyInlineIds = 'usesFramework:' + $lf + '  ids: []' + $lf + '  tag: null' + $lf
     [IO.File]::WriteAllText($path, $emptyInlineIds, (New-Object System.Text.UTF8Encoding($false)))
