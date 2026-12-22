@@ -12,6 +12,7 @@ on:
       - 'QuestShift.ps1'
       - 'QuestShift-Launcher.ps1'
       - '.github/workflows/powershell-validation.yml'
+      - 'tests/**'
   workflow_dispatch:
 
 jobs:
