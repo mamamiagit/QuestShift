@@ -1,4 +1,19 @@
+<div align="center">
+
 # QuestShift
+
+**Rename Meta Quest APK package IDs, rebuild and sign APKs, transfer OBBs, and optionally migrate supported saves.**
+
+[![Latest release](https://img.shields.io/github/v/release/mamamiagit/QuestShift?display_name=tag&sort=semver)](https://github.com/mamamiagit/QuestShift/releases/latest)
+[![License](https://img.shields.io/github/license/mamamiagit/QuestShift)](LICENSE)
+[![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
+[![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://github.com/mamamiagit/QuestShift)
+
+[**Latest Release**](https://github.com/mamamiagit/QuestShift/releases/latest) · [**Documentation**](#usage) · [**Manual QA Guide**](MANUAL-QA-TEST-GUIDE.md) · [**License**](LICENSE) · [**Contributing**](CONTRIBUTING.md) · [**Security**](SECURITY.md) · [**Activity**](https://github.com/mamamiagit/QuestShift/pulse)
+
+</div>
+
+---
 
 QuestShift is a PowerShell tool for changing the package ID of a Meta Quest APK and renaming its matching OBB folder. It can also install the renamed app on a connected headset. Your original files are left unchanged.
 
