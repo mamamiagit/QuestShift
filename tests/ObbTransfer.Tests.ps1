@@ -77,7 +77,7 @@ try {
     [IO.File]::WriteAllBytes($local,[byte[]](0..255))
     $remote = '/sdcard/Android/obb/org.questshift.qa/main.1.org.questshift.qa.obb'
 
-    Send-ObbFile -Serial 'test-serial' -Local $local -Remote $remote
+    try { Send-ObbFile -Serial 'test-serial' -Local $local -Remote $remote } catch { foreach ($call in $script:NativeCalls) { Write-Host ('MOCK CALL: ' + ($call -join ' | ')) }; throw }
     Assert-True 'OBB staged transfer creates the final file' $script:RemoteFiles.ContainsKey($remote)
     Assert-True 'OBB staged transfer preserves exact bytes' ((Get-TestHash $script:RemoteFiles[$remote]) -eq (Get-FileHash -LiteralPath $local -Algorithm SHA256).Hash)
     $pushCalls = @($script:NativeCalls | Where-Object { $_[2] -eq 'push' })
@@ -86,7 +86,7 @@ try {
 
     $callCount = $script:NativeCalls.Count
     Send-ObbFile -Serial 'test-serial' -Local $local -Remote $remote
-    Assert-True 'Verified existing OBB is skipped without another push' (@($script:NativeCalls | Where-Object { $_[1] -eq 'push' }).Count -eq 1)
+    Assert-True 'Verified existing OBB is skipped without another push' (@($script:NativeCalls | Where-Object { $_[2] -eq 'push' }).Count -eq 1)
 
     $retryRemote = '/sdcard/Android/obb/org.questshift.qa/patch.1.org.questshift.qa.obb'
     $script:CorruptNextPush = $true
