@@ -556,7 +556,7 @@ try {
     Start-Step 'Select game files'
     if (-not $GameFolder) { $GameFolder = Select-GameFolder }
     if (-not (Test-Path -LiteralPath $GameFolder -PathType Container)) { throw "Folder not found: $GameFolder" }
-    $source = (Get-Item -LiteralPath $GameFolder).FullName.TrimEnd('\')
+    $source = [IO.Path]::GetFullPath((Get-Item -LiteralPath $GameFolder).FullName)
 
     $apks = @(Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object { $_.Extension -eq '.apk' })
     if (-not $apks.Count) { throw "No .apk file found in $source" }
@@ -622,7 +622,7 @@ try {
         if ($obbDirs.Count -gt 1) {
             $chosen = $obbDirs[(Select-FromList 'Several possible OBB folders:' @($obbDirs | ForEach-Object { $_.FullName }))]
         }
-        $obbRoot = $chosen.FullName.TrimEnd('\')
+        $obbRoot = [IO.Path]::GetFullPath($chosen.FullName)
         if ($chosen.Name -ne $old) {
             # Loose OBBs (not in a package-named folder): take only the .obb files.
             $obbFiles = @(Get-ChildItem -LiteralPath $obbRoot -File -Filter '*.obb')
@@ -661,9 +661,12 @@ try {
     # ---------- output folder
     if (-not $OutputRoot) { $OutputRoot = Split-Path -Parent $source }
     if (-not $OutputRoot) { $OutputRoot = [Environment]::GetFolderPath('MyDocuments') }
-    $OutputRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot).TrimEnd('\')
+    $OutputRoot = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot))
     $out = Join-Path $OutputRoot ('QuestRenamed_{0}_{1:yyyyMMdd_HHmmss}' -f $new, (Get-Date))
-    if (($out + '\').StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) {
+    $sourcePrefix = [IO.Path]::GetFullPath($source)
+    if (-not $sourcePrefix.EndsWith([string][IO.Path]::DirectorySeparatorChar)) { $sourcePrefix += [IO.Path]::DirectorySeparatorChar }
+    $outFullPath = [IO.Path]::GetFullPath($out)
+    if ($outFullPath.StartsWith($sourcePrefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'The output folder must not be inside the original game folder. Use -OutputRoot.'
     }
     [void][IO.Directory]::CreateDirectory($out)
