@@ -19,7 +19,7 @@
 
 .NOTES
     Only use with apps you own or are allowed to modify.
-    Windows 10/11, Windows PowerShell 5.1 or PowerShell 7. Needs Java (JDK) 17 recommended.
+    Windows 10/11, Windows PowerShell 5.1 or PowerShell 7. Requires Java JDK 17 or newer.
 #>
 [CmdletBinding()]
 param(
@@ -540,7 +540,7 @@ $work = Join-Path $env:TEMP ('qar_' + [guid]::NewGuid().ToString('N').Substring(
 $out = $null
 $exitCode = 1
 try {
-    Write-Log '=== Quest APK package renamer ===' 'White'
+    Write-Log '=== QuestShift APK package renamer ===' 'White'
     Write-Log 'Your original files are only read. Everything new goes to a separate output folder.'
     Write-Log "Log file: $($script:LogFile)"
     if ($SkipInstall) { $script:StepMax = 7 }
