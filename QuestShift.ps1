@@ -715,7 +715,6 @@ function Send-ObbFile {
     }
     throw "Could not transfer and verify $Local after 3 attempts. The final OBB path was not intentionally replaced by an incomplete transfer: $Remote"
 }
-
 function Install-Apk {
     param([string]$Serial, [string]$Apk)
     for ($try = 1; $try -le 3; $try++) {
@@ -1274,7 +1273,6 @@ function Send-ObbFile {
     }
     throw "Could not transfer and verify $Local after 3 attempts. The final OBB path was not intentionally replaced by an incomplete transfer: $Remote"
 }
-
 function Install-Apk {
     param([string]$Serial, [string]$Apk)
     for ($try = 1; $try -le 3; $try++) {
@@ -1828,7 +1826,6 @@ function Send-ObbFile {
     }
     throw "Could not transfer and verify $Local after 3 attempts. The final OBB path was not intentionally replaced by an incomplete transfer: $Remote"
 }
-
 function Install-Apk {
     param([string]$Serial, [string]$Apk)
     for ($try = 1; $try -le 3; $try++) {
