@@ -2,7 +2,13 @@
 
 Changes an APK's package ID, renames its OBB folder, and installs both on a Meta Quest. Your original files are only read.
 
-**Status:** tested with PowerShell 7.4 on Linux using a small test APK and a simulated headset. It has **not** been run on Windows, with Windows PowerShell 5.1, with a real game, or on a real Quest. Do your first run with `-SkipInstall`. Use it only with apps you own or are allowed to modify.
+**Test status:** The current script has passed local functional tests reported by the maintainer using a small test APK, the real Apktool and uber-apk-signer, and a simulated headset. These tests covered package-ID changes, Java package relocation in Full mode, preserving Java class names in ApplicationId mode, OBB renaming and byte-for-byte preservation, multiple APK selection, invalid package IDs, native-code warnings, recovery from unauthorized ADB and interrupted transfers, and clear reporting of signature-mismatch install failures.
+
+Those tests were run with PowerShell 7.4 on Linux. They do **not** establish Windows compatibility or prove that a renamed commercial game will launch on a real Quest.
+
+**Not yet verified:** Windows PowerShell 5.1, the Windows folder picker, automatic Java/ADB discovery on Windows, the platform-tools download, ADB push with Windows paths, and real-game startup on a physical Quest. A GitHub Actions workflow now checks PowerShell parser compatibility on Windows PowerShell 5.1 and PowerShell 7. It does not replace the outstanding end-to-end tests.
+
+Start with `-SkipInstall`. Only try a full install with an app whose save data you have backed up or can afford to lose. A renamed app installs as a separate app and starts with separate save data.
 
 ## Setup (once)
 
@@ -37,11 +43,11 @@ powershell -ExecutionPolicy Bypass -File .\Rename-QuestApk.ps1 -SkipInstall
 | `-HashCheck` | MD5-check every OBB after transfer (slow) |
 | `-KeepWork` | Keep the decoded files for troubleshooting |
 
-## About "Java package renaming"
+## About Java package renaming
 
 The default does what Quest APK Renamer calls *Also rename Java packages*. That app labels it legacy and leaves it off, because native code can depend on the old class names. If the script finds such references, it stops and recommends keeping the class names.
 
-Quest APK Renamer itself is a desktop app and I found no command-line interface in its packaging, so the script uses Apktool and uber-apk-signer directly.
+Quest APK Renamer itself is a desktop (GUI) app, so this script uses Apktool and uber-apk-signer directly.
 
 ## What to expect from a renamed app
 
