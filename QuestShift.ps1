@@ -760,8 +760,7 @@ try {
         if ($ymlText -notmatch '(?m)^usesFramework:') {
             # A minimal APK may not reference framework resources from resources.arsc,
             # so Apktool can omit this section even though its manifest needs Android attrs.
-            $ymlText = $ymlText.TrimEnd() + "`r`nusesFramework:`r`n  ids:`r`n  - 1`r
-  tag: null`r`n"
+            $ymlText = $ymlText.TrimEnd() + "`r`nusesFramework:`r`n  ids:`r`n  - 1`r`n  tag: null`r`n"
             [IO.File]::WriteAllText($apktoolYml, $ymlText, [Text.UTF8Encoding]::new($false))
             Write-Log '      Added Android framework ID 1 to apktool.yml for manifest linking.'
         }
