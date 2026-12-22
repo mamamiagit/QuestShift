@@ -62,9 +62,17 @@ jobs:
           New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
           & $sevenZip x $frameworkDeb "-o$packageRoot" -y | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'Could not extract the Android framework resource package.' }
-          # 7-Zip recursively extracts the inner data.tar.xz archive as part of the .deb extraction.
-          $sourceFramework = Join-Path $packageRoot 'usr\share\android-framework-res\framework-res.apk'
-          if (-not (Test-Path -LiteralPath $sourceFramework -PathType Leaf)) { throw 'Debian package did not contain framework-res.apk.' }
+          $dataArchive = Join-Path $packageRoot 'data.tar.xz'
+          if (-not (Test-Path -LiteralPath $dataArchive -PathType Leaf)) { throw 'Debian framework package is missing data.tar.xz.' }
+          & $sevenZip x $dataArchive "-o$packageRoot" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Could not decompress Debian framework resources.' }
+          $dataTar = Join-Path $packageRoot 'data.tar'
+          if (-not (Test-Path -LiteralPath $dataTar -PathType Leaf)) { throw 'Debian framework package is missing data.tar.' }
+          & $sevenZip x $dataTar "-o$packageRoot" -y | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract Debian framework resource files.' }
+          $sourceFrameworkItem = Get-ChildItem -LiteralPath $packageRoot -Filter 'framework-res.apk' -Recurse -File | Select-Object -First 1
+          if (-not $sourceFrameworkItem) { throw 'Debian package did not contain framework-res.apk.' }
+          $sourceFramework = $sourceFrameworkItem.FullName
           $frameworkDir = Join-Path $sdkRoot 'platforms\android-35\data\res'
           New-Item -ItemType Directory -Path $frameworkDir -Force | Out-Null
           $frameworkApk = Join-Path $frameworkDir 'framework-res.apk'
