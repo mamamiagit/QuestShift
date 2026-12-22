@@ -8,6 +8,8 @@ Those tests were run with PowerShell 7.4 on Linux. They do **not** establish Win
 
 **Not yet verified:** Windows PowerShell 5.1, the Windows folder picker, automatic Java/ADB discovery on Windows, the platform-tools download, ADB push with Windows paths, and real-game startup on a physical Quest. A GitHub Actions workflow now checks PowerShell parser compatibility on Windows PowerShell 5.1 and PowerShell 7. It does not replace the outstanding end-to-end tests.
 
+The script also normalizes source, OBB, and output paths with .NET path handling, and rejects an output directory nested inside the original game folder.
+
 Start with `-SkipInstall`. Only try a full install with an app whose save data you have backed up or can afford to lose. A renamed app installs as a separate app and starts with separate save data.
 
 ## Setup (once)
