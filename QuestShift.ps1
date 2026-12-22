@@ -352,7 +352,8 @@ function Ensure-ApktoolFrameworkMetadata {
 
     $section = -1
     for ($i = 0; $i -lt $lines.Count; $i++) {
-        $isFrameworkSection = ($lines[$i] -match '^usesFramework:\s*(?:#.*)?
+        if ($lines[$i] -match '^usesFramework:\s*(?:#.*)?$' -or
+            $lines[$i] -match '^usesFramework:\s*null\s*(?:#.*)?$') {
             $section = $i
             break
         }
@@ -360,6 +361,9 @@ function Ensure-ApktoolFrameworkMetadata {
 
     $changed = $false
     if ($section -lt 0) {
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne '') {
+            [void]$lines.Add('')
+        }
         [void]$lines.Add('usesFramework:')
         [void]$lines.Add('  ids:')
         [void]$lines.Add('  - 1')
