@@ -31,7 +31,7 @@ function Invoke-Native {
     param([string]$Exe,[string[]]$Arguments)
     [void]$script:NativeCalls.Add(@($Arguments))
     if ($Arguments.Count -ge 5 -and $Arguments[2] -eq 'push') {
-        $local = $Arguments[2]; $remote = $Arguments[3]
+        $local = $Arguments[3]; $remote = $Arguments[4]
         $bytes = [IO.File]::ReadAllBytes($local)
         if ($script:CorruptNextPush) { $bytes[0] = $bytes[0] -bxor 255; $script:CorruptNextPush = $false }
         $script:RemoteFiles[$remote] = $bytes
