@@ -132,15 +132,20 @@ function Get-VerifiedFile {
     Write-Log "      Downloading $($Tool.File) ..."
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
-    $part = "$dest.part"
-    Invoke-WebRequest -Uri $Tool.Url -OutFile $part -UseBasicParsing
-    $hash = (Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash
-    if ($hash -ne $Tool.Sha) {
-        Remove-Item -LiteralPath $part -Force
-        throw "Checksum mismatch for $($Tool.File) (got $hash). Download it by hand from the official release page and check it."
+    $part = "$dest.$([guid]::NewGuid().ToString('N')).part"
+    try {
+        Invoke-WebRequest -Uri $Tool.Url -OutFile $part -UseBasicParsing
+        $hash = (Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash
+        if ($hash -ne $Tool.Sha) {
+            throw "Checksum mismatch for $($Tool.File) (got $hash). Download it by hand from the official release page and check it."
+        }
+        Move-Item -LiteralPath $part -Destination $dest -Force
+        return $dest
+    } finally {
+        if (Test-Path -LiteralPath $part -PathType Leaf) {
+            Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+        }
     }
-    Move-Item -LiteralPath $part -Destination $dest -Force
-    return $dest
 }
 
 function Find-Java {
