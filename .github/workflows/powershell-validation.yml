@@ -58,6 +58,9 @@ jobs:
       - name: Run staged OBB transfer tests with Windows PowerShell 5.1
         shell: powershell
         run: .\tests\ObbTransfer.Tests.ps1
+      - name: Run save migration tests with Windows PowerShell 5.1
+        shell: powershell
+        run: .\tests\SaveMigration.Tests.ps1
 
   powershell-7:
     runs-on: windows-latest
@@ -97,6 +100,9 @@ jobs:
       - name: Run staged OBB transfer tests with PowerShell 7
         shell: pwsh
         run: .\tests\ObbTransfer.Tests.ps1
+      - name: Run save migration tests with PowerShell 7
+        shell: pwsh
+        run: .\tests\SaveMigration.Tests.ps1
 
   linux-powershell-7:
     name: Linux PowerShell 7 validation
@@ -137,6 +143,9 @@ jobs:
       - name: Run staged OBB transfer tests on Linux
         shell: pwsh
         run: ./tests/ObbTransfer.Tests.ps1
+      - name: Run save migration tests on Linux
+        shell: pwsh
+        run: ./tests/SaveMigration.Tests.ps1
       - name: Run launcher Java detection tests
         shell: pwsh
         run: ./tests/LauncherJava.Tests.ps1

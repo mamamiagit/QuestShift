@@ -29,6 +29,7 @@ param(
     [string]$NewPackageId,
     [string]$OutputRoot,
     [string]$InstalledPackageId,
+    [switch]$MigrateSaves,  # copy Saves and save-selection settings from the original installed app
     [ValidateSet('Full', 'ApplicationId', 'Manifest')]
     [string]$RenameMode = 'Full',
     [switch]$SkipInstall,   # build the renamed files only, no headset needed
@@ -747,8 +748,238 @@ function Get-SigningKey {
     return @{ Store = $store; Password = [IO.File]::ReadAllText($passFile).Trim() }
 }
 
+
+# ---------------------------------------------------------------- save migration
+# Copies only save-related external app files. The original package is never modified.
+# App-private data under /data/user/0 is not accessible through this workflow.
+function Test-SaveMigrationSettings {
+    param([Parameter(Mandatory = $true)][string]$LocalFilesRoot)
+
+    $settingsPath = Join-Path $LocalFilesRoot 'settings.json'
+    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+        return New-Object psobject -Property @{ HasSettings = $false; ActiveSave = $null }
+    }
+
+    try {
+        $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+    } catch {
+        throw "The source settings.json is not valid JSON: $($_.Exception.Message)"
+    }
+
+    $activeProperty = $settings.PSObject.Properties['active_save_game']
+    $activeSave = $null
+    if ($activeProperty -and -not [string]::IsNullOrWhiteSpace([string]$activeProperty.Value)) {
+        $activeSave = [string]$activeProperty.Value
+        if ($activeSave -match '[\\/]' -or $activeSave -in @('.', '..')) {
+            throw "The active_save_game value is not a safe save filename: $activeSave"
+        }
+        $activePath = Join-Path (Join-Path $LocalFilesRoot 'Saves') $activeSave
+        if (-not (Test-Path -LiteralPath $activePath -PathType Leaf)) {
+            throw "settings.json selects '$activeSave', but that file is missing from the source Saves folder. Save migration was stopped before changing the destination."
+        }
+    }
+
+    return New-Object psobject -Property @{ HasSettings = $true; ActiveSave = $activeSave }
+}
+
+function Get-SaveMigrationInventory {
+    param([Parameter(Mandatory = $true)][string]$LocalFilesRoot)
+
+    $items = @()
+    $savesPath = Join-Path $LocalFilesRoot 'Saves'
+    if (Test-Path -LiteralPath $savesPath -PathType Container) {
+        $items += Get-Item -LiteralPath $savesPath
+    }
+
+    foreach ($name in @('settings.json', 'settings.backup.json', 'mod_settings.json')) {
+        $path = Join-Path $LocalFilesRoot $name
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            $items += Get-Item -LiteralPath $path
+        }
+    }
+
+    $saveFiles = @()
+    if (Test-Path -LiteralPath $savesPath -PathType Container) {
+        $saveFiles = @(Get-ChildItem -LiteralPath $savesPath -Recurse -File)
+    }
+    $files = @($saveFiles)
+    foreach ($item in $items | Where-Object { -not $_.PSIsContainer }) { $files += $item }
+
+    if (-not $files.Count) {
+        throw "No Saves folder or recognized save settings were found in '$LocalFilesRoot'."
+    }
+
+    $settings = Test-SaveMigrationSettings -LocalFilesRoot $LocalFilesRoot
+    $progressionBytes = 0
+    $unlockBytes = 0
+    foreach ($file in $saveFiles | Where-Object { $_.Name -like '*.save.json' }) {
+        try {
+            $save = Get-Content -LiteralPath $file.FullName -Raw | ConvertFrom-Json
+        } catch {
+            throw "Save file is not valid JSON: $($file.Name)"
+        }
+        if ($save.PSObject.Properties['progression'] -and $save.PSObject.Properties['unlocks']) {
+            try {
+                $progressionBytes += [Convert]::FromBase64String([string]$save.progression).Length
+                $unlockBytes += [Convert]::FromBase64String([string]$save.unlocks).Length
+            } catch {
+                throw "Save file contains invalid Base64 progression or unlock data: $($file.Name)"
+            }
+        }
+    }
+
+    $byteCount = [int64](($files | Measure-Object -Property Length -Sum).Sum)
+    return New-Object psobject -Property @{
+        Items = @($items)
+        Files = @($files)
+        FileCount = $files.Count
+        ByteCount = $byteCount
+        ActiveSave = $settings.ActiveSave
+        ProgressionBytes = $progressionBytes
+        UnlockBytes = $unlockBytes
+    }
+}
+
+function Copy-QuestSaveData {
+    param(
+        [string]$Serial,
+        [string]$SourcePackageId,
+        [string]$TargetPackageId,
+        [string]$LocalRoot
+    )
+
+    $sourceFiles = "/sdcard/Android/data/$SourcePackageId/files"
+    $targetFiles = "/sdcard/Android/data/$TargetPackageId/files"
+    $sourceSaves = "$sourceFiles/Saves"
+    $probe = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -d $(ConvertTo-ShellArg $sourceSaves) && echo EXISTS")
+    if ($probe.Code -ne 0 -or $probe.Text -notmatch 'EXISTS') {
+        Write-Log "      No source Saves folder was found at $sourceSaves. Save migration was skipped." 'Yellow'
+        return $false
+    }
+
+    [void][IO.Directory]::CreateDirectory($LocalRoot)
+    $pull = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $sourceSaves, $LocalRoot)
+    if ($pull.Code -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $LocalRoot 'Saves') -PathType Container)) {
+        throw "Could not retrieve the original Saves folder. $($pull.Text)"
+    }
+
+    foreach ($name in @('settings.json', 'settings.backup.json', 'mod_settings.json')) {
+        $remoteFile = "$sourceFiles/$name"
+        $exists = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -f $(ConvertTo-ShellArg $remoteFile) && echo EXISTS")
+        if ($exists.Code -eq 0 -and $exists.Text -match 'EXISTS') {
+            $copy = Invoke-Native $script:Adb @('-s', $Serial, 'pull', $remoteFile, (Join-Path $LocalRoot $name))
+            if ($copy.Code -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $LocalRoot $name) -PathType Leaf)) {
+                throw "Could not retrieve $name from the original app. $($copy.Text)"
+            }
+        }
+    }
+
+    $inventory = Get-SaveMigrationInventory -LocalFilesRoot $LocalRoot
+    $sizeMb = [Math]::Round($inventory.ByteCount / 1MB, 2)
+    Write-Log ("      Found {0} save-related file(s), {1:N2} MB." -f $inventory.FileCount, $sizeMb) 'Green'
+    Write-Log ("      Decoded progression: {0:N0} bytes; unlocks: {1:N0} bytes." -f $inventory.ProgressionBytes, $inventory.UnlockBytes)
+    if ($inventory.ActiveSave) {
+        Write-Log "      Original settings select: $($inventory.ActiveSave)" 'Green'
+    } else {
+        Write-Log '      No active_save_game pointer was found in settings.json.' 'Yellow'
+    }
+
+    $df = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'df -Pk /sdcard')
+    $dfLine = @($df.Lines | Where-Object { $_ -match '\s\d+\s+\d+\s+\d+\s+\d+%\s+/' } | Select-Object -Last 1)
+    if ($df.Code -ne 0 -or -not $dfLine.Count) {
+        throw 'Could not determine free Quest storage. Save migration was stopped before changing the destination.'
+    }
+    $dfParts = @($dfLine[0] -split '\s+')
+    $availableKb = [int64]0
+    if ($dfParts.Count -lt 5 -or -not [int64]::TryParse($dfParts[3], [ref]$availableKb)) {
+        throw 'Could not parse free Quest storage. Save migration was stopped before changing the destination.'
+    }
+    $requiredKb = [int64][Math]::Ceiling($inventory.ByteCount / 1KB) + 512
+    if ($availableKb -lt $requiredKb) {
+        throw ("Not enough free Quest storage for save migration. Need approximately {0:N2} MB plus a safety margin, but only {1:N2} MB is available." -f ($requiredKb / 1024), ($availableKb / 1024))
+    }
+
+    $localDrive = New-Object -TypeName System.IO.DriveInfo -ArgumentList ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($LocalRoot)))
+    if ($localDrive.AvailableFreeSpace -lt ($inventory.ByteCount + 1MB)) {
+        throw 'Not enough free PC storage to stage the original saves safely.'
+    }
+    if (-not (Read-YesNo "Copy $($inventory.FileCount) save-related file(s) ($sizeMb MB) to $TargetPackageId? The original app data will remain untouched.")) {
+        throw 'Save migration was cancelled before changing the destination.'
+    }
+
+    [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $SourcePackageId))
+    [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'am', 'force-stop', $TargetPackageId))
+    $mkdir = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mkdir -p $(ConvertTo-ShellArg $targetFiles)")
+    if ($mkdir.Code -ne 0) { throw "Could not prepare the renamed app's files directory. $($mkdir.Text)" }
+
+    $stamp = Get-Date -Format 'yyyyMMdd_HHmmss_fff'
+    $backupRoot = "$targetFiles/QuestShiftBackup_$stamp"
+    $backedUp = @()
+    $installed = @()
+    try {
+        foreach ($item in $inventory.Items) {
+            $remoteItem = "$targetFiles/$($item.Name)"
+            $exists = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -e $(ConvertTo-ShellArg $remoteItem) && echo EXISTS")
+            if ($exists.Code -eq 0 -and $exists.Text -match 'EXISTS') {
+                $backupDir = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mkdir -p $(ConvertTo-ShellArg $backupRoot)")
+                if ($backupDir.Code -ne 0) { throw "Could not create destination backup folder. $($backupDir.Text)" }
+                $move = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv $(ConvertTo-ShellArg $remoteItem) $(ConvertTo-ShellArg ($backupRoot + '/' + $item.Name))")
+                if ($move.Code -ne 0) { throw "Could not back up existing destination item $($item.Name). $($move.Text)" }
+                $backedUp += $item.Name
+            }
+        }
+
+        foreach ($item in $inventory.Items) {
+            $remoteItem = "$targetFiles/$($item.Name)"
+            $installed += $item.Name
+            $push = Invoke-Native $script:Adb @('-s', $Serial, 'push', $item.FullName, $remoteItem)
+            if ($push.Code -ne 0) { throw "Could not transfer $($item.Name). $($push.Text)" }
+        }
+
+        $remoteSaveCount = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "find $(ConvertTo-ShellArg ($targetFiles + '/Saves')) -type f | wc -l")
+        $remoteCount = [int]0
+        if ($remoteSaveCount.Code -ne 0 -or -not [int]::TryParse($remoteSaveCount.Text.Trim(), [ref]$remoteCount)) {
+            throw 'Could not verify the number of files in the migrated Saves folder.'
+        }
+        $localSaveCount = @(Get-ChildItem -LiteralPath (Join-Path $LocalRoot 'Saves') -Recurse -File).Count
+        if ($remoteCount -ne $localSaveCount) {
+            throw "Save file count mismatch after transfer (PC: $localSaveCount, Quest: $remoteCount)."
+        }
+
+        foreach ($file in $inventory.Files) {
+            $relative = $file.FullName.Substring([IO.Path]::GetFullPath($LocalRoot).TrimEnd([IO.Path]::DirectorySeparatorChar).Length + 1).Replace('\', '/')
+            $remoteFile = "$targetFiles/$relative"
+            if (-not (Test-RemoteHash -Serial $Serial -Remote $remoteFile -Local $file.FullName)) {
+                throw "SHA-256 verification failed for migrated save data: $relative"
+            }
+        }
+
+        if ($inventory.ActiveSave) {
+            $activeRemote = "$targetFiles/Saves/$($inventory.ActiveSave)"
+            $activeCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -f $(ConvertTo-ShellArg $activeRemote)")
+            if ($activeCheck.Code -ne 0) { throw "The migrated active save is missing: $($inventory.ActiveSave)" }
+        }
+    } catch {
+        Write-Log '      Save migration failed. Restoring the renamed app data from its backup.' 'Red'
+        foreach ($name in $installed) {
+            [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', "rm -rf $(ConvertTo-ShellArg ($targetFiles + '/' + $name))"))
+        }
+        foreach ($name in $backedUp) {
+            [void](Invoke-Native $script:Adb @('-s', $Serial, 'shell', "mv $(ConvertTo-ShellArg ($backupRoot + '/' + $name)) $(ConvertTo-ShellArg ($targetFiles + '/' + $name))"))
+        }
+        throw
+    }
+
+    if ($backedUp.Count) {
+        Write-Log "      Previous renamed-app save data is preserved at $backupRoot" 'Green'
+    }
+    Write-Log '      Save files and settings transferred and verified with SHA-256. The original installation was not modified.' 'Green'
+    return $true
+}
+
 # ---------------------------------------------------------------- transfer
 function ConvertTo-ShellArg {
+
     param([string]$Value)
     return "'" + ($Value -replace "'", "'\''") + "'"
 }
@@ -835,6 +1066,10 @@ $exitCode = 1
 try {
     Write-Log '=== QuestShift APK package renamer ===' 'White'
     Write-Log 'Your original files are only read. Everything new goes to a separate output folder.'
+    if ($MigrateSaves) {
+        Write-Log 'Save migration is enabled: Saves and save-selection settings will be copied only after installation.' 'Yellow'
+        Write-Log 'Mods, ModsStaging, Unity/IL2CPP data, and private /data/user/0 files are not copied.' 'Yellow'
+    }
     Write-Log "Log file: $($script:LogFile)"
     $serial = $null
     $sourceChoice = $null
@@ -876,6 +1111,10 @@ try {
         } else {
             $GameFolder = Select-GameFolder
         }
+    }
+
+    if ($MigrateSaves -and (-not $sourceFromHeadset -or $SkipInstall)) {
+        throw '-MigrateSaves requires an installed Quest source and a normal install run. It cannot be used with -GameFolder or -SkipInstall.'
     }
 
     if ($sourceFromHeadset) {
@@ -1120,6 +1359,14 @@ try {
                 $todoText = if ($remainingObb.Count) { $remainingObb -join ', ' } else { '(unknown)' }
                 throw "APK $new was installed, but OBB transfer is incomplete. SHA-256 verified files: $doneText. Files still requiring transfer: $todoText. Output is preserved at $out. Re-run QuestShift to retry, or follow the OBB recovery section in MANUAL-QA-TEST-GUIDE.md. Details: $($_.Exception.Message)"
             }
+        }
+        if ($MigrateSaves) {
+            Write-Log '      Save migration selected. Close the original game normally before continuing.' 'Yellow'
+            if (-not (Read-YesNo 'Have you exited the original game normally and are you ready to migrate its saves?')) {
+                throw 'Save migration cancelled. The original and renamed installations remain installed.'
+            }
+            $migrationRoot = Join-Path $work 'save-migration'
+            [void](Copy-QuestSaveData -Serial $serial -SourcePackageId $old -TargetPackageId $new -LocalRoot $migrationRoot)
         }
         Complete-Step
 

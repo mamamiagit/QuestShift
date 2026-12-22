@@ -324,3 +324,56 @@ The user confirmed that the original Job Simulator and the QuestShift-renamed in
 - PASS: Each installation retains separate game progress.
 - Scope: This records the user's physical test. It does not establish isolation for every application or every type of app-private data.
 
+
+
+## 12.5 Recorded physical Quest 2 BONELAB package and save validation (December 22, 2026)
+
+This test used the installed-app extraction workflow and a physical Meta Quest 2.
+
+Environment:
+- Headset: Meta Quest 2.
+- Original package: com.StressLevelZero.BONELAB.
+- Renamed package: com.questshift.bonelab.
+- BONELAB version reported in log: 1.3590.65350.
+- Original installation and original PC backup were retained.
+
+Observed results:
+- PASS: QuestShift extracted the installed standalone APK (approximately 72 MB).
+- PASS: Both public OBB files were retrieved, renamed for the new package ID, transferred, and SHA-256 verified.
+- PASS: Renamed BONELAB completed shader prewarming, reached the main menu, loaded a level, and rendered game assets and audio.
+- PASS: BONELAB's built-in mod system worked in the renamed installation.
+- PASS: The original 100% campaign save loaded in the renamed installation when it was the only file in the active Saves directory.
+- PASS: Changing player height and shirt/measurement settings caused BONELAB to create a new save.
+- PASS: The new save had the same Base64 progression and unlock payloads as the original save, verified by exact string comparison.
+- PASS: The new save stored the changed player settings (height 176.0 and measurement presets 4, compared with original height 167.0 and presets 0).
+- PASS: The game restarted and retained the 100% campaign progress and changed settings.
+- FINDING: Copying the Saves directory alone did not guarantee BONELAB selected the original save. The renamed installation's fresh settings.json continued to point at a fresh save. The original settings.json active-save pointer must accompany the save files.
+- FINDING: BONELAB can create a new save while preserving the original progression and unlock payloads. A new filename or timestamp does not by itself indicate lost progress.
+
+Scope and limitations:
+- The test validates APK/OBB package renaming and BONELAB save compatibility on this Quest 2.
+- It does not prove every Quest game supports package renaming or external save migration.
+- This physical test manually copied and isolated save files. It did not exercise the new QuestShift -MigrateSaves automation.
+- Mods and ModsStaging were not migrated. The original app's approximately 18 GB data backup was preserved separately.
+- The original BONELAB package was not uninstalled or modified.
+
+## 12.6 Quest save migration automation test
+
+Purpose: verify that -MigrateSaves transfers supported save files and the save-selection settings without changing the original installation.
+
+1. Use a disposable app or a game with a verified backup. Do not use an irreplaceable save for the first automation test.
+2. Install the source app on the Quest and confirm its package ID.
+3. Close the source app normally so pending writes are flushed.
+4. Run QuestShift using the installed-app source and add -MigrateSaves.
+5. Confirm the source Saves folder and any recognized settings files are inventoried.
+6. Confirm the reported active save exists in the source Saves folder. A missing active save reference must stop migration before destination files are changed.
+7. Confirm QuestShift checks available PC and headset storage and asks for confirmation before writing.
+8. Confirm any existing destination Saves, settings.json, settings.backup.json, and mod_settings.json are preserved in a QuestShiftBackup_* folder.
+9. Confirm all copied save and settings files pass remote SHA-256 verification.
+10. Launch the renamed app and verify that the intended save loads.
+11. Change a harmless setting, exit normally, and relaunch. Confirm progress and settings persist.
+12. Confirm the original app still launches and its original save files remain unchanged.
+
+Pass criteria: source files remain untouched, the active-save pointer resolves to a transferred save, all transferred files pass SHA-256 verification, existing destination files remain recoverable, and the renamed game loads and persists the intended save.
+
+The option copies only Saves, settings.json, settings.backup.json, and mod_settings.json. It does not copy Mods, ModsStaging, Unity/IL2CPP files, or Android's private /data/user/0 app sandbox.

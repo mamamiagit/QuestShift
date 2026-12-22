@@ -62,7 +62,10 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 
 - Select an installed third-party app from the connected Quest. QuestShift pulls its installed `base.apk` and checks the public OBB and Android/data locations.
 - Or select a PC folder containing the APK and optional OBB files.
-- Split APK installations are detected and rejected with an explanation. Private app data is not accessible through normal ADB and is not copied.
+- Split APK installations are detected and rejected with an explanation.
+- Optional -MigrateSaves copies the source app's Saves folder and recognized save-selection settings (settings.json, settings.backup.json, and mod_settings.json) from an installed Quest app to the renamed installation.
+- Save migration preserves the source installation, checks that the selected save exists, checks available headset and PC storage, backs up any destination save/settings items before replacing them, and verifies every transferred file with SHA-256.
+- Save migration does not copy Mods, ModsStaging, Unity/IL2CPP data, or Android's private /data/user/0 sandbox. It is not a full app-data clone.
 - If no OBB files are found, QuestShift continues with an APK-only build without requiring an extra confirmation.
 
 ### APK package ID
@@ -105,6 +108,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 | `-RenameMode Manifest` | Edits only the manifest. Use as a fallback if rebuilding fails. |
 | `-GameFolder` | Sets the source game folder on the PC. |
 | `-InstalledPackageId` | Pulls a standalone APK and public OBB folder from an app installed on the connected Quest. |
+| `-MigrateSaves` | After installing from a Quest source, optionally copies the original app's Saves folder and save-selection settings to the renamed app. Requires enough free storage and confirmation. |
 | `-NewPackageId` | Sets the new package ID. |
 | `-OutputRoot` | Sets the output location. |
 | `-SkipInstall` | Builds and signs the APK without installing it. |
@@ -113,7 +117,8 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 
 ## What to expect
 
-- The renamed app installs separately from the original and starts with separate save data.
+- The renamed app installs separately from the original and normally starts with separate save data. Use -MigrateSaves when you want QuestShift to transfer supported save files and the active-save selection from an installed source app.
+- Copying only a game's save folder may not be enough. Some games, including the tested BONELAB build, use a separate settings.json field named active_save_game to choose which save loads.
 - Store license checks, online play, purchases, and sign-in may not work with a new package ID.
 - Some games check their package name or signature and may refuse to start.
 - Split APK sets are not supported. Common `base.apk`, `split_config*.apk`, `config*.apk`, and `split_*.apk` layouts are detected and rejected before rebuilding.
@@ -147,6 +152,14 @@ Full logs are saved in:
 | Signing fails or password file is missing | Restore your signing-key backup. A new key requires uninstalling the renamed app before reinstalling. |
 | Checksum mismatch | Delete the affected file from the `tools` folder and retry on a reliable connection. |
 
+### Save migration
+
+| Problem | Fix |
+|---|---|
+| Save migration reports a missing active save | Keep the original app installed. Check that its settings.json points to a file present in its Saves folder, then retry. QuestShift stops before replacing destination data if the active save reference is missing. |
+| Not enough headset storage | Free space before retrying. Save migration copies only Saves and the recognized settings files, not large Mods or Unity data. |
+| Save migration SHA-256 verification fails | Do not launch the renamed app. QuestShift attempts to restore the previous destination save/settings items. Keep the original installation and its backup intact. |
+
 ### Installing and launching
 
 | Error | Fix |
@@ -163,12 +176,14 @@ Full logs are saved in:
 
 ## Testing
 
-The script has passed maintainer-reported functional tests using a small test APK, Apktool, uber-apk-signer, and a simulated headset. Tests covered package-ID changes, Java package relocation, OBB renaming and preservation, multiple APK selection, invalid IDs, native-code warnings, interrupted transfers, and signature-mismatch install errors.
+The script has passed maintainer-reported functional tests using a small test APK, Apktool, uber-apk-signer, and a simulated headset. Save-migration unit tests validate active-save references, JSON save files, Base64 progression/unlock payloads, and migration inventory creation. Tests covered package-ID changes, Java package relocation, OBB renaming and preservation, multiple APK selection, invalid IDs, native-code warnings, interrupted transfers, and signature-mismatch install errors.
 
 Windows GitHub Actions tests run under both Windows PowerShell 5.1 and PowerShell 7. They check script parsing, package and manifest rewriting, Java 17 detection, build-tool downloads, Windows logging, and expected missing-folder and missing-APK errors.
 
 > [!NOTE]
 > The Windows tests are startup and dependency checks, not a full APK rebuild or physical-headset test. The Windows folder picker and winget installation flow, ADB installation and OBB transfer, and full APK rebuilding and signing on Windows have not yet been verified. The functional tests were run with PowerShell 7.4 on Linux. These results do not guarantee that every game can be renamed or will launch.
+
+A physical Quest 2 BONELAB test on December 22, 2026 confirmed that the renamed package launched, loaded levels and built-in mods, and could load the original 100% campaign save when the active save was selected. A later settings change created a new save with progression and unlock payloads byte-for-byte identical to the original. This test identified why save migration must include the source settings.json active-save pointer, not only the Saves directory. The test is documented in the manual QA guide. The new -MigrateSaves workflow is covered by automated tests but still requires a separate physical-headset run.
 
 ## Manual QA guide
 
