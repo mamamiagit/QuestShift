@@ -1,6 +1,6 @@
-# Quest Shift
+# QuestShift
 
-Quest Shift is a PowerShell tool for changing the package ID of a Meta Quest APK and renaming its matching OBB folder. It can also install the renamed app on a connected headset. Your original files are left unchanged.
+QuestShift is a PowerShell tool for changing the package ID of a Meta Quest APK and renaming its matching OBB folder. It can also install the renamed app on a connected headset. Your original files are left unchanged.
 
 ## Usage
 
