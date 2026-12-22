@@ -1,0 +1,123 @@
+name: Windows APK integration
+
+permissions:
+  contents: read
+
+on:
+  push:
+    paths:
+      - 'QuestShift.ps1'
+      - '.github/workflows/windows-apk-integration.yml'
+  pull_request:
+    paths:
+      - 'QuestShift.ps1'
+      - '.github/workflows/windows-apk-integration.yml'
+  workflow_dispatch:
+
+jobs:
+  windows-apk-build-sign:
+    name: Windows APK decode, rebuild, sign and OBB validation
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        shell: pwsh
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          if ($LASTEXITCODE -ne 0) { throw 'Android SDK installation failed.' }
+
+      - name: Create a controlled single-APK fixture
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'questshift-fixture'
+          $game = Join-Path $fixture 'com.example.original'
+          New-Item -ItemType Directory -Path $game -Force | Out-Null
+          $manifest = @'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                    package="com.example.original"
+                    android:versionCode="1"
+                    android:versionName="1.0">
+            <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
+            <application android:label="QuestShift QA Fixture" android:hasCode="false" />
+          </manifest>
+          '@
+          $manifestPath = Join-Path $fixture 'AndroidManifest.xml'
+          [IO.File]::WriteAllText($manifestPath, $manifest, [Text.UTF8Encoding]::new($false))
+          $buildTools = Join-Path $env:ANDROID_HOME 'build-tools\35.0.0'
+          $aapt = Join-Path $buildTools 'aapt.exe'
+          $androidJar = Join-Path $env:ANDROID_HOME 'platforms\android-35\android.jar'
+          if (-not (Test-Path $aapt) -or -not (Test-Path $androidJar)) {
+            throw 'Required Android build tools were not installed.'
+          }
+          $apk = Join-Path $game 'fixture.apk'
+          & $aapt package -f -M $manifestPath -I $androidJar -F $apk
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $apk)) {
+            throw 'Could not create the controlled APK fixture.'
+          }
+          $obb = Join-Path $game 'main.1.com.example.original.obb'
+          [IO.File]::WriteAllBytes($obb, [byte[]](0..255))
+          Write-Host "Fixture created at $game"
+          "QUESTSHIFT_FIXTURE=$game" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Run the complete APK transformation on Windows
+        shell: pwsh
+        run: |
+          $outputRoot = Join-Path $env:RUNNER_TEMP 'questshift-output'
+          New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
+          & .\QuestShift.ps1 -GameFolder $env:QUESTSHIFT_FIXTURE `
+            -NewPackageId 'org.questshift.qa' -OutputRoot $outputRoot -SkipInstall
+          if ($LASTEXITCODE -ne 0) {
+            throw "QuestShift failed with exit code $LASTEXITCODE."
+          }
+          $result = @(Get-ChildItem -LiteralPath $outputRoot -Directory -Filter 'QuestRenamed_*')
+          if ($result.Count -ne 1) { throw "Expected one output directory, found $($result.Count)." }
+          $apk = Join-Path $result[0].FullName 'org.questshift.qa.apk'
+          $obb = Join-Path $result[0].FullName 'org.questshift.qa\main.1.org.questshift.qa.obb'
+          if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) { throw 'Renamed APK is missing.' }
+          if (-not (Test-Path -LiteralPath $obb -PathType Leaf)) { throw 'Renamed OBB is missing.' }
+          $expected = (Get-FileHash (Join-Path $env:QUESTSHIFT_FIXTURE 'main.1.com.example.original.obb') -Algorithm SHA256).Hash
+          $actual = (Get-FileHash $obb -Algorithm SHA256).Hash
+          if ($expected -ne $actual) { throw 'OBB content hash changed during copy.' }
+          "QUESTSHIFT_OUTPUT=$($result[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "QUESTSHIFT_APK=$apk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host 'APK rebuild and OBB rename/copy checks passed.'
+
+      - name: Independently verify APK signature and package ID
+        shell: pwsh
+        run: |
+          $buildTools = Join-Path $env:ANDROID_HOME 'build-tools\35.0.0'
+          $apksigner = Join-Path $buildTools 'apksigner.bat'
+          $aapt = Join-Path $buildTools 'aapt.exe'
+          & $apksigner verify --verbose --print-certs $env:QUESTSHIFT_APK
+          if ($LASTEXITCODE -ne 0) { throw 'Independent apksigner verification failed.' }
+          $badging = & $aapt dump badging $env:QUESTSHIFT_APK
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect rebuilt APK package metadata.' }
+          if (-not ($badging | Select-String -SimpleMatch "package: name='org.questshift.qa'")) {
+            throw 'Rebuilt APK package ID does not match the requested ID.'
+          }
+          Write-Host 'Independent signature and package metadata checks passed.'
+
+      - name: Upload Windows integration logs and output
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: questshift-windows-integration
+          path: |
+            ${{ env.LOCALAPPDATA }}\QuestApkRenamer\logs\*.log
+            ${{ runner.temp }}\questshift-output\**
+          if-no-files-found: warn
+          retention-days: 14
