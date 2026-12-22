@@ -776,7 +776,13 @@ try {
     $script:ApktoolJar = Get-VerifiedFile $Apktool
     $signerJar = Get-VerifiedFile $Signer
     $serial = $null
-    $needsHeadset = (-not $SkipInstall) -or (-not $GameFolder) -or [bool]$InstalledPackageId
+    $sourceChoice = $null
+    if (-not $GameFolder -and -not $InstalledPackageId) {
+        $sourceChoice = Select-FromList 'Where is the original game?' @(
+            'A game folder on this PC (APK and optional OBB)',
+            'A game already installed on the connected Quest')
+    }
+    $needsHeadset = (-not $SkipInstall) -or [bool]$InstalledPackageId -or ($sourceChoice -eq 1)
     if ($needsHeadset) { $script:Adb = Find-Adb }
     Complete-Step 'Java, apktool, signer ready'
 
@@ -793,9 +799,6 @@ try {
     if ($InstalledPackageId) {
         $sourceFromHeadset = $true
     } elseif (-not $GameFolder) {
-        $sourceChoice = Select-FromList 'Where is the original game?' @(
-            'A game folder on this PC (APK and optional OBB)',
-            'A game already installed on the connected Quest')
         if ($sourceChoice -eq 1) {
             $sourceFromHeadset = $true
             $InstalledPackageId = Select-InstalledPackage -Serial $serial
