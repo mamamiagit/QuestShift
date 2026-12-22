@@ -363,14 +363,14 @@ function Ensure-ApktoolFrameworkMetadata {
         if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -ne '') {
             [void]$lines.Add('')
         }
-        [void]$lines.Add('usesFramework:')
-        [void]$lines.Add('  ids:')
-        [void]$lines.Add('  - 1')
-        [void]$lines.Add('  tag: null')
+        [void]$lines.Add("usesFramework:")
+        [void]$lines.Add("  ids:")
+        [void]$lines.Add("  - 1")
+        [void]$lines.Add("  tag: null")
         $changed = $true
     } else {
         if ($lines[$section] -match '^usesFramework:\s*null') {
-            $lines[$section] = 'usesFramework:'
+            $lines[$section] = "usesFramework:"
             $changed = $true
         }
 
