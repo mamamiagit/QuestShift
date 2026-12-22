@@ -308,3 +308,11 @@ The renamed Job Simulator installation was launched on the Quest 2, a job was co
 - NOT RUN: Save behavior after uninstalling/reinstalling the renamed package.
 - Scope: This confirms normal relaunch persistence only. It does not independently establish cloud backup or long-term save reliability.
 
+## 12.3 Recorded physical Quest 2 reboot validation (December 22, 2026)
+
+The user fully restarted the Quest 2 after testing the renamed Job Simulator. The renamed installation launched successfully after the reboot, and previously saved game progress remained available.
+
+- PASS: Renamed application launches after a full headset restart.
+- PASS: Previously saved progress remains available after the restart.
+- Scope: This confirms the tested installation and save state survived one reported full reboot. It does not establish reliability across repeated reboot cycles or app updates.
+
