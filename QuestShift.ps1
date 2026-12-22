@@ -304,7 +304,7 @@ function Initialize-ApktoolFramework {
     }
     [void][IO.Directory]::CreateDirectory($script:Framework)
     Write-Log "      Installing Android framework resources from $frameworkApk ..."
-    $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, 'if', $frameworkApk, '-p', $script:Framework)
+    $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, 'if', '-p', $script:Framework, $frameworkApk)
     if ($r.Code -ne 0) { throw "Could not install Android framework resources for Apktool.`n$(Get-Tail $r)" }
 }
 
