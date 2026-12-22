@@ -584,6 +584,7 @@ function Install-Apk {
 
 # ================================================================ main
 $work = Join-Path $env:TEMP ('qar_' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$script:Framework = Join-Path $work 'framework'
 $out = $null
 $exitCode = 1
 try {
@@ -623,7 +624,6 @@ try {
     }
 
     [void][IO.Directory]::CreateDirectory($work)
-    $script:Framework = Join-Path $work 'framework'
     $info = Get-ApkInfo $apk.FullName (Join-Path $work 'original')
     $old = $info.Package
     if (-not $old) { throw 'Could not read the original package ID.' }
