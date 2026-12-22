@@ -274,9 +274,7 @@ function Select-GameFolder {
 # ---------------------------------------------------------------- apktool
 function Invoke-Apktool {
     param([string[]]$Arguments, [string]$What)
-    # Apktool treats --frame-path as a global option. Put it before the command
-    # so decode and build always use the same isolated framework cache.
-    $r = Invoke-Native $script:Java (@('-jar', $script:ApktoolJar, '-p', $script:Framework) + $Arguments)
+    $r = Invoke-Native $script:Java (@('-jar', $script:ApktoolJar) + $Arguments)
     if ($r.Code -ne 0) { throw "apktool failed to $What.`n$(Get-Tail $r)" }
 }
 
@@ -306,7 +304,7 @@ function Initialize-ApktoolFramework {
     }
     [void][IO.Directory]::CreateDirectory($script:Framework)
     Write-Log "      Installing Android framework resources from $frameworkApk ..."
-    $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, '-p', $script:Framework, 'if', $frameworkApk)
+    $r = Invoke-Native $script:Java @('-jar', $script:ApktoolJar, 'if', '-p', $script:Framework, $frameworkApk)
     Write-Log ("      Apktool framework import exit code: {0}" -f $r.Code)
     if ($r.Text) { Write-Log $r.Text }
     $cachedFrameworkFiles = @(Get-ChildItem -LiteralPath $script:Framework -File -ErrorAction SilentlyContinue)
@@ -330,7 +328,7 @@ function Initialize-ApktoolFramework {
 # Decode only the manifest/resources and report what the APK really contains.
 function Get-ApkInfo {
     param([string]$Apk, [string]$OutDir)
-    Invoke-Apktool @('d', '-s', '-f', '-o', $OutDir, $Apk) 'read the APK'
+    Invoke-Apktool @('d', '-s', '-f', '-p', $script:Framework, '-o', $OutDir, $Apk) 'read the APK'
     $xml = New-Object System.Xml.XmlDocument
     $xml.Load((Join-Path $OutDir 'AndroidManifest.xml'))
     $yml = [IO.File]::ReadAllText((Join-Path $OutDir 'apktool.yml'))
@@ -753,7 +751,7 @@ try {
     # ---------- modify, rebuild, sign
     Start-Step "Rename package and rebuild APK ($RenameMode mode)"
     $decoded = Join-Path $work 'decoded'
-    $decodeArgs = @('d', '-f', '-o', $decoded)
+    $decodeArgs = @('d', '-f', '-p', $script:Framework, '-o', $decoded)
     if ($RenameMode -eq 'Manifest') { $decodeArgs += '-s' }
     Invoke-Apktool ($decodeArgs + $apk.FullName) 'decode the APK'
     $apktoolYml = Join-Path $decoded 'apktool.yml'
@@ -792,7 +790,7 @@ try {
     }
     Update-DecodedApp $decoded $old $info.XmlPackage $new $mode $classes
     $unsigned = Join-Path $work 'unsigned.apk'
-    Invoke-Apktool @('b', '-o', $unsigned, $decoded) 'rebuild the APK (try -RenameMode Manifest)'
+    Invoke-Apktool @('b', '-p', $script:Framework, '-o', $unsigned, $decoded) 'rebuild the APK (try -RenameMode Manifest)'
     Complete-Step "mode used: $mode"
 
     Start-Step 'Align, sign and verify the new manifest'
