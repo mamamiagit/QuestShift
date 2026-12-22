@@ -64,7 +64,7 @@ try {
     Update-Manifest $manifestPath 'com.old.game' 'com.old.game' 'org.new.game' 'ApplicationId' $classes
     $doc.Load($manifestPath)
     Assert-Equal 'ApplicationId mode updates manifest package' 'org.new.game' $doc.DocumentElement.GetAttribute('package')
-    Assert-Equal 'ApplicationId mode preserves component class names' '.MainActivity' $doc.SelectSingleNode('/manifest/application').GetAttribute('name', $ns)
+    Assert-Equal 'ApplicationId mode preserves component class names' 'com.old.game.MainActivity' $doc.SelectSingleNode('/manifest/application').GetAttribute('name', $ns)
     Assert-Equal 'ApplicationId mode updates provider authority' 'org.new.game.files' $doc.SelectSingleNode('/manifest/application/provider').GetAttribute('authorities', $ns)
     Assert-Equal 'ApplicationId mode leaves queried third-party package names unchanged' 'com.old.game' $doc.SelectSingleNode('/manifest/queries/package').GetAttribute('name', $ns)
 } finally {
