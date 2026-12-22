@@ -99,7 +99,7 @@ The launcher does not change Quest settings or bypass USB debugging approval. If
 | `-NewPackageId` | Sets the new package ID. |
 | `-OutputRoot` | Sets the output location. |
 | `-SkipInstall` | Builds and signs the APK without installing it. |
-| `-HashCheck` | Checks OBB files after transfer. This can take longer. |
+| `-HashCheck` | Legacy compatibility switch. OBB SHA-256 verification is now mandatory, whether or not this switch is supplied. |
 | `-KeepWork` | Keeps decoded files for troubleshooting. |
 
 ## What to expect
