@@ -15,7 +15,7 @@ Run the launcher directly from PowerShell. It downloads the latest script and st
 2. Run:
 
 ```powershell
-irm https://raw.githubusercontent.com/mamamiagit/oculus-app-authorizer/main/launcher.ps1 | iex
+irm https://raw.githubusercontent.com/mamamiagit/QuestShift/main/QuestShift-Launcher.ps1 | iex
 ```
 
 3. Follow the prompts to select the game folder and enter a new package ID, such as `com.example.game`.
@@ -30,13 +30,13 @@ Only run the launcher if you trust the repository's current contents. It downloa
 
 ### Manual method
 
-1. Download `Rename-QuestApk.ps1` and `launcher.ps1` from this repository.
+1. Download `QuestShift.ps1` and `QuestShift-Launcher.ps1` from this repository.
 2. Install Java JDK 17 if it is not already installed.
 3. Open PowerShell in the folder containing the script.
 4. Run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Rename-QuestApk.ps1
+powershell -ExecutionPolicy Bypass -File .\QuestShift.ps1
 ```
 
 If Windows blocks the downloaded file, open its **Properties** and select **Unblock**.
