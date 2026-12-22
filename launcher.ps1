@@ -1,4 +1,4 @@
-# Quest Shift launcher
+# QuestShift launcher
 # Downloads the current app script from this repository, caches it locally,
 # and starts it in Windows PowerShell 5.1.
 
@@ -57,7 +57,7 @@ try {
     [Net.ServicePointManager]::SecurityProtocol =
         [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    Write-Host 'Downloading the latest Quest Shift script...' -ForegroundColor Cyan
+    Write-Host 'Downloading the latest QuestShift script...' -ForegroundColor Cyan
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -Uri $appUrl -OutFile $tempPath -UseBasicParsing
 
@@ -69,7 +69,7 @@ try {
     if ($download.Length -lt 1000 -or
         $download -notmatch '(?m)^\[CmdletBinding\(\)\]' -or
         $download -notmatch 'Quest APK package renamer') {
-        throw 'The downloaded file did not look like the expected Quest Shift script.'
+        throw 'The downloaded file did not look like the expected QuestShift script.'
     }
 
     # Replace the cached copy only after the download passes basic validation.
@@ -80,19 +80,19 @@ try {
         throw 'Windows PowerShell 5.1 could not be found.'
     }
 
-    Write-Host 'Starting Quest Shift...' -ForegroundColor Green
+    Write-Host 'Starting QuestShift...' -ForegroundColor Green
     $process = Start-Process -FilePath $powershell -Wait -PassThru -ArgumentList @(
         '-NoProfile',
         '-ExecutionPolicy', 'Bypass',
         '-File', ('"' + $appPath + '"')
     )
     if ($process.ExitCode -ne 0) {
-        Write-Warning "Quest Shift exited with code $($process.ExitCode). Check its log under $appRoot\logs."
+        Write-Warning "QuestShift exited with code $($process.ExitCode). Check its log under $appRoot\logs."
     }
 } catch {
     if (Test-Path -LiteralPath $tempPath) {
         Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue
     }
-    Write-Error "Could not start Quest Shift: $($_.Exception.Message)"
+    Write-Error "Could not start QuestShift: $($_.Exception.Message)"
     throw
 }
