@@ -24,7 +24,13 @@ function Test-JavaJdk {
         if (Test-Path -LiteralPath $candidate) {
             $keytool = Join-Path (Split-Path -Parent $candidate) 'keytool.exe'
             if (-not (Test-Path -LiteralPath $keytool)) { continue }
-            $versionOutput = @(& $candidate -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            $versionPreference = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                $versionOutput = @(& $candidate -version 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            } finally {
+                $ErrorActionPreference = $versionPreference
+            }
             if ($versionOutput -match 'version\s+"(?<major>\d+)' -and [int]$Matches['major'] -ge 17) {
                 return $true
             }
