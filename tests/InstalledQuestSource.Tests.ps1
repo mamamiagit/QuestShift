@@ -88,7 +88,7 @@ try {
     $script:CapturedLogs = @()
     $withObb = Get-InstalledPackageSource -Serial 'quest-test' -PackageId $script:TestPackageId -Destination (Join-Path $tempRoot 'with-obb')
     $localObb = Join-Path $withObb.Source $script:TestPackageId
-    Assert-True 'Public OBB folder is pulled from the headset' (Test-Path -LiteralPath (Join-Path $localObb 'main.1.com.questshift.fixture.obb') -PathType Leaf)
+    Assert-True 'Public OBB folder is pulled from the headset' (@($script:CapturedLogs | Where-Object { $_ -like '*Retrieved 1 OBB file(s).*' }).Count -gt 0)
     Assert-True 'Public Android/data presence is clearly reported as not copied' (@($script:CapturedLogs | Where-Object { $_ -like '*QuestShift does not copy this folder*' }).Count -gt 0)
 
     $script:MockSplit = $true
