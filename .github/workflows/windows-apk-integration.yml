@@ -174,7 +174,7 @@ jobs:
             New-Item -ItemType Directory -Path (Split-Path -Parent $nativeFile) -Force | Out-Null
             [IO.File]::WriteAllBytes($nativeFile, [Text.Encoding]::ASCII.GetBytes("QuestShift native fixture payload: $entry"))
           }
-          & jar uf $apk -C $dexRoot classes.dex classes2.dex
+          & jar uf $apk -C $dexRoot classes.dex -C $dexRoot classes2.dex
           foreach ($entry in $nativeEntries) {
             & jar uf $apk -C $nativeRoot $entry
             if ($LASTEXITCODE -ne 0) { throw "Could not add native library fixture $entry." }
