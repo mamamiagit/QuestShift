@@ -170,7 +170,7 @@ try {
             $lines=@('Filesystem 1024-blocks Used Available Capacity Mounted on','/dev/mock 100000 100 90000 1% /')
             return [pscustomobject]@{Code=0;Lines=$lines;Text=($lines -join [Environment]::NewLine)}
         }
-        $command=$Arguments[2]
+        $command=$Arguments[3]
         $quoted=[regex]::Matches($command,"'([^']*)'")
         $paths=@($quoted | ForEach-Object {$_.Groups[1].Value})
         if ($command -match 'sha256sum') {
