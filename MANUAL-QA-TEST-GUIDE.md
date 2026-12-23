@@ -372,7 +372,7 @@ Purpose: verify on a physical Quest that -MigrateSaves transfers supported save 
 3. Close the source app normally so pending writes are flushed.
 4. Run QuestShift using the installed-app source and add -MigrateSaves.
 5. Confirm the source Saves folder and any recognized settings files are inventoried.
-6. Confirm the reported active save exists in the source Saves folder. A missing active save reference must stop migration before destination files are changed.
+6. Confirm every nonempty `active_save_game` reference in both `settings.json` and `settings.backup.json` resolves to a file in the source Saves folder. The two settings files may point to different saves. A missing referenced save must stop migration before destination files are changed.
 7. Confirm QuestShift checks available PC and headset storage and asks for confirmation before writing.
 8. Confirm any existing destination Saves, settings.json, settings.backup.json, and mod_settings.json are preserved in a QuestShiftBackup_* folder.
 9. Confirm all copied save and settings files pass remote SHA-256 verification.
@@ -380,6 +380,6 @@ Purpose: verify on a physical Quest that -MigrateSaves transfers supported save 
 11. Change a harmless setting, exit normally, and relaunch. Confirm progress and settings persist.
 12. Confirm the original app still launches and its original save files remain unchanged.
 
-Pass criteria: source files remain untouched, the active-save pointer resolves to a transferred save, all transferred files pass SHA-256 verification, existing destination files remain recoverable, and the renamed game loads and persists the intended save.
+Pass criteria: source files remain untouched, each nonempty active-save pointer in `settings.json` and `settings.backup.json` resolves to a transferred save (the pointers may differ), both settings files are preserved byte-for-byte, all transferred files pass SHA-256 verification, existing destination files remain recoverable, and the renamed game loads and persists the intended save.
 
 The option copies only Saves, settings.json, settings.backup.json, and mod_settings.json. It does not copy Mods, ModsStaging, Unity/IL2CPP files, or Android's private /data/user/0 app sandbox.
