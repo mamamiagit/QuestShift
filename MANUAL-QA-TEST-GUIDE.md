@@ -383,3 +383,38 @@ Purpose: verify on a physical Quest that -MigrateSaves transfers supported save 
 Pass criteria: source files remain untouched, each nonempty active-save pointer in `settings.json` and `settings.backup.json` resolves to a transferred save (the pointers may differ), both settings files are preserved byte-for-byte, all transferred files pass SHA-256 verification, existing destination files remain recoverable, and the renamed game loads and persists the intended save.
 
 The option copies only Saves, settings.json, settings.backup.json, and mod_settings.json. It does not copy Mods, ModsStaging, Unity/IL2CPP files, or Android's private /data/user/0 app sandbox.
+
+## 12.7 Recorded physical Quest 2 BONELAB save compatibility and isolation test (December 22, 2026)
+
+This follow-up test used a manually staged save migration to verify BONELAB's save compatibility and side-by-side behavior. It did not invoke QuestShift's automated `-MigrateSaves` option.
+
+Environment:
+- Headset: Meta Quest 2.
+- Original package: `com.StressLevelZero.BONELAB`.
+- Renamed package: `com.questshift.bonelab`.
+- BONELAB version reported by Android package information: versionName `1.3590.65350`, versionCode `3590`.
+- Original BONELAB installation and original save data were retained.
+- Renamed APK was installed alongside the original package.
+- Both renamed public OBB files were transferred to the renamed package's OBB directory.
+
+Save staging and integrity:
+- PASS: The renamed app was launched once to initialize its app-data directory, then closed.
+- PASS: The renamed app's initial data was backed up to the PC before save files or settings were replaced.
+- PASS: All 10 original save files were copied into the renamed app's Saves directory.
+- PASS: The original `settings.json` and `settings.backup.json` were copied byte-for-byte. Their active-save references intentionally differed: `save_20261222.204321.save.json` and `save_20261222.204154.save.json`, respectively.
+- PASS: Both referenced save files existed in the transferred set.
+- PASS: SHA-256 comparison confirmed that all 10 transferred save files matched the PC source snapshot.
+- PASS: Two small first-launch save files created by the renamed app were removed from the renamed app only after the original 10 saves were verified. The original installation was not changed.
+
+In-game results:
+- PASS: Renamed BONELAB completed shader prewarming and reached the main menu.
+- PASS: The existing campaign progress and avatar loaded in the renamed installation.
+- PASS: The user changed player height and shirt-size calibrations in the renamed installation, and BONELAB saved those changes.
+- PASS: The original BONELAB was launched afterward and retained its own campaign and avatar.
+- PASS: The user confirmed that the two installations maintained separate calibration data and save behavior.
+
+Scope and limitations:
+- This verifies BONELAB save compatibility and side-by-side data isolation for the tested Quest 2 and BONELAB build.
+- Save files and settings were copied manually with ADB. QuestShift's automated `-MigrateSaves` workflow, including its own destination backup, transfer, verification, and rollback logic, was not executed in this test.
+- The test does not establish compatibility with every Quest game or every BONELAB version.
+- The original app and original save data were preserved. No original save files were deleted or overwritten.
