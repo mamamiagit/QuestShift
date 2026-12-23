@@ -161,6 +161,10 @@ try {
             return [pscustomobject]@{Code=0;Lines=@('pulled');Text='pulled'}
         }
         if ($joined -match '\spush\s') {
+            if ($script:FailMockPush) {
+                $script:FailMockPush = $false
+                return [pscustomobject]@{Code=1;Lines=@('simulated push failure');Text='simulated push failure'}
+            }
             $destination = Get-MockPath $Arguments[4]
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
             Copy-Item -LiteralPath $Arguments[3] -Destination (Split-Path -Parent $destination) -Recurse -Force
@@ -216,6 +220,27 @@ try {
     Assert-True 'Automated migration transfers mod settings' (Test-Path (Join-Path $script:MockTarget 'mod_settings.json'))
     Assert-True 'Automated migration backs up pre-existing destination data' (
         @(Get-ChildItem $script:MockTarget -Directory -Filter 'QuestShiftBackup_*').Count -eq 1
+    )
+
+    # Fail a transfer after the old target has been backed up. Verify rollback.
+    $rollbackTarget = Join-Path $tempRoot 'mock-rollback-target'
+    [void][IO.Directory]::CreateDirectory((Join-Path $rollbackTarget 'Saves'))
+    Set-Content (Join-Path (Join-Path $rollbackTarget 'Saves') 'preserve-this.save.json') '{"preserve":true}'
+    Set-Content (Join-Path $rollbackTarget 'settings.json') '{"old_target_settings":true}'
+    $script:MockTarget = $rollbackTarget
+    $script:FailMockPush = $true
+    $rollbackError = $null
+    try {
+        [void](Copy-QuestSaveData -Serial 'MOCK' -SourcePackageId 'com.mock.source' -TargetPackageId 'com.mock.target' -LocalRoot (Join-Path $tempRoot 'rollback-stage'))
+    } catch {
+        $rollbackError = $_.Exception.Message
+    }
+    Assert-True 'A failed automated transfer reports its error' ($rollbackError -match 'simulated push failure')
+    Assert-True 'Rollback restores the previous target save data' (
+        Test-Path (Join-Path (Join-Path $rollbackTarget 'Saves') 'preserve-this.save.json') -PathType Leaf
+    )
+    Assert-True 'Rollback restores the previous target settings' (
+        (Get-Content (Join-Path $rollbackTarget 'settings.json') -Raw) -match 'old_target_settings'
     )
 
 } finally {
