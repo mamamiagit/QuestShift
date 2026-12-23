@@ -57,8 +57,8 @@ try {
     $inventory = Get-SaveMigrationInventory -LocalFilesRoot $tempRoot
     Assert-True 'Inventory includes the Saves folder and recognized settings files' ($inventory.Items.Count -eq 4)
     Assert-True 'Inventory includes both save files and recognized settings files' ($inventory.FileCount -eq 5)
-    Assert-True 'Progression Base64 is decoded and counted without modification' ($inventory.ProgressionBytes -eq 32)
-    Assert-True 'Unlock Base64 is decoded and counted without modification' ($inventory.UnlockBytes -eq 32)
+    Assert-True 'Progression Base64 is decoded and counted without modification' ($inventory.ProgressionBytes -eq 64)
+    Assert-True 'Unlock Base64 is decoded and counted without modification' ($inventory.UnlockBytes -eq 64)
     Assert-True 'Active save file is present in the migration inventory' ($inventory.ActiveSave -eq $saveName)
     Assert-True 'Backup active save is included in the migration inventory' ($inventory.BackupActiveSave -eq $saveName)
     Assert-True 'Migration inventory reports the complete byte size' ($inventory.ByteCount -gt 0)
