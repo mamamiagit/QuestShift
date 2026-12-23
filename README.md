@@ -52,7 +52,7 @@ For an app already installed on the Quest, save migration can be enabled explici
 powershell -ExecutionPolicy Bypass -File .\QuestShift.ps1 -InstalledPackageId com.example.original -NewPackageId com.example.renamed -MigrateSaves
 ```
 
-QuestShift will ask you to confirm that the original game was closed normally, inventory the save files and active-save setting, check storage, and ask before changing the renamed installation.
+QuestShift will ask you to confirm that the original game was closed normally, inventory the save files, and validate the active-save references in both `settings.json` and `settings.backup.json` when present. The two files may select different saves. QuestShift preserves both settings files byte-for-byte, checks storage, and asks before changing the renamed installation.
 
 1. Download `QuestShift.ps1` and `QuestShift-Launcher.ps1` from this repository.
 2. Install Java JDK 17 if it is not already installed.
@@ -212,7 +212,7 @@ These Windows integration tests use a test APK. They do not establish that a reb
 
 **Save migration test coverage:**
 
-- Automated tests check save-file inventory, JSON save data, Base64 progression/unlock payload handling, and active-save references.
+- Automated tests check save-file inventory, JSON save data, Base64 progression/unlock payload handling, and independent active-save references in `settings.json` and `settings.backup.json`, including distinct selections, missing referenced files, missing backup settings, and identical selections.
 - The tests do not execute the complete migration transfer, destination backup, SHA-256 verification, or rollback process.
 - The `-MigrateSaves` workflow has not been validated end to end on a physical headset. Treat it as experimental, keep an independent backup, and do not rely on it for irreplaceable saves.
 

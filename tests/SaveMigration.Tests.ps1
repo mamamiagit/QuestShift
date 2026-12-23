@@ -46,16 +46,21 @@ try {
         active_save_game = $saveName
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $tempRoot 'settings.json') -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Value '{"active_save_game":"save_fixture.save.json"}' -Encoding UTF8
+    $backupSaveName = 'save_backup_fixture.save.json'
+    Copy-Item -LiteralPath (Join-Path $saves $saveName) -Destination (Join-Path $saves $backupSaveName)
     Set-Content -LiteralPath (Join-Path $tempRoot 'mod_settings.json') -Value '{}' -Encoding UTF8
 
     $settings = Test-SaveMigrationSettings -LocalFilesRoot $tempRoot
     Assert-True 'Active save selection is read from settings.json' ($settings.ActiveSave -eq $saveName)
+    Assert-True 'Backup active save selection is read independently' ($settings.BackupActiveSave -eq $saveName)
+    Assert-True 'Backup settings presence is reported' $settings.HasBackupSettings
     $inventory = Get-SaveMigrationInventory -LocalFilesRoot $tempRoot
     Assert-True 'Inventory includes the Saves folder and recognized settings files' ($inventory.Items.Count -eq 4)
     Assert-True 'Inventory includes the expected save and settings files' ($inventory.FileCount -eq 4)
     Assert-True 'Progression Base64 is decoded and counted without modification' ($inventory.ProgressionBytes -eq 32)
     Assert-True 'Unlock Base64 is decoded and counted without modification' ($inventory.UnlockBytes -eq 32)
     Assert-True 'Active save file is present in the migration inventory' ($inventory.ActiveSave -eq $saveName)
+    Assert-True 'Backup active save is included in the migration inventory' ($inventory.BackupActiveSave -eq $saveName)
     Assert-True 'Migration inventory reports the complete byte size' ($inventory.ByteCount -gt 0)
 
     Remove-Item -LiteralPath (Join-Path $saves $saveName)
@@ -63,6 +68,38 @@ try {
     try { [void](Test-SaveMigrationSettings -LocalFilesRoot $tempRoot) }
     catch { $missingActiveRejected = $_.Exception.Message -match 'settings.json selects.*missing' }
     Assert-True 'A settings pointer to a missing save is rejected' $missingActiveRejected
+    Copy-Item -LiteralPath (Join-Path $saves $backupSaveName) -Destination (Join-Path $saves $saveName)
+
+    @'
+{"active_save_game":"save_backup_fixture.save.json"}
+'@ | Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Encoding UTF8
+    Remove-Item -LiteralPath (Join-Path $saves $backupSaveName)
+    $missingBackupRejected = $false
+    try { [void](Test-SaveMigrationSettings -LocalFilesRoot $tempRoot) }
+    catch { $missingBackupRejected = $_.Exception.Message -match 'settings.backup.json selects.*missing' }
+    Assert-True 'A backup settings pointer to a missing save is rejected' $missingBackupRejected
+    Copy-Item -LiteralPath (Join-Path $saves $saveName) -Destination (Join-Path $saves $backupSaveName)
+
+    Remove-Item -LiteralPath (Join-Path $tempRoot 'settings.backup.json')
+    $withoutBackup = Test-SaveMigrationSettings -LocalFilesRoot $tempRoot
+    Assert-True 'Missing backup settings are allowed' (-not $withoutBackup.HasBackupSettings -and $null -eq $withoutBackup.BackupActiveSave)
+    Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Value ('{"active_save_game":"' + $backupSaveName + '"}') -Encoding UTF8
+
+    @'
+{"active_save_game":"save_backup_fixture.save.json"}
+'@ | Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Encoding UTF8
+    $distinctInventory = Get-SaveMigrationInventory -LocalFilesRoot $tempRoot
+    Assert-True 'Different main and backup selections are preserved independently' (
+        $distinctInventory.ActiveSave -eq $saveName -and $distinctInventory.BackupActiveSave -eq $backupSaveName
+    )
+    @'
+{"active_save_game":"save_fixture.save.json"}
+'@ | Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Encoding UTF8
+    $sameInventory = Get-SaveMigrationInventory -LocalFilesRoot $tempRoot
+    Assert-True 'Identical main and backup selections are accepted' (
+        $sameInventory.ActiveSave -eq $saveName -and $sameInventory.BackupActiveSave -eq $saveName
+    )
+
 
     @{
         version = 2

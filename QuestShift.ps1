@@ -755,31 +755,47 @@ function Get-SigningKey {
 function Test-SaveMigrationSettings {
     param([Parameter(Mandatory = $true)][string]$LocalFilesRoot)
 
-    $settingsPath = Join-Path $LocalFilesRoot 'settings.json'
-    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
-        return New-Object psobject -Property @{ HasSettings = $false; ActiveSave = $null }
-    }
-
-    try {
-        $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
-    } catch {
-        throw "The source settings.json is not valid JSON: $($_.Exception.Message)"
-    }
-
-    $activeProperty = $settings.PSObject.Properties['active_save_game']
+    $hasSettings = Test-Path -LiteralPath (Join-Path $LocalFilesRoot 'settings.json') -PathType Leaf
+    $hasBackupSettings = Test-Path -LiteralPath (Join-Path $LocalFilesRoot 'settings.backup.json') -PathType Leaf
     $activeSave = $null
-    if ($activeProperty -and -not [string]::IsNullOrWhiteSpace([string]$activeProperty.Value)) {
-        $activeSave = [string]$activeProperty.Value
-        if ($activeSave -match '[\\/]' -or $activeSave -in @('.', '..')) {
-            throw "The active_save_game value is not a safe save filename: $activeSave"
+    $backupActiveSave = $null
+
+    foreach ($entry in @(
+        @{ Name = 'settings.json'; Property = 'ActiveSave' },
+        @{ Name = 'settings.backup.json'; Property = 'BackupActiveSave' }
+    )) {
+        $settingsPath = Join-Path $LocalFilesRoot $entry.Name
+        if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) { continue }
+
+        try {
+            $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+        } catch {
+            throw "The source $($entry.Name) is not valid JSON: $($_.Exception.Message)"
         }
-        $activePath = Join-Path (Join-Path $LocalFilesRoot 'Saves') $activeSave
+
+        $activeProperty = $settings.PSObject.Properties['active_save_game']
+        if (-not $activeProperty -or [string]::IsNullOrWhiteSpace([string]$activeProperty.Value)) { continue }
+
+        $selectedSave = [string]$activeProperty.Value
+        if ($selectedSave -match '[\\/]' -or $selectedSave -in @('.', '..')) {
+            throw "$($entry.Name) active_save_game value is not a safe save filename: $selectedSave"
+        }
+
+        $activePath = Join-Path (Join-Path $LocalFilesRoot 'Saves') $selectedSave
         if (-not (Test-Path -LiteralPath $activePath -PathType Leaf)) {
-            throw "settings.json selects '$activeSave', but that file is missing from the source Saves folder. Save migration was stopped before changing the destination."
+            throw "$($entry.Name) selects '$selectedSave', but that file is missing from the source Saves folder. Save migration was stopped before changing the destination."
         }
+
+        if ($entry.Property -eq 'ActiveSave') { $activeSave = $selectedSave }
+        else { $backupActiveSave = $selectedSave }
     }
 
-    return New-Object psobject -Property @{ HasSettings = $true; ActiveSave = $activeSave }
+    return New-Object psobject -Property @{
+        HasSettings = $hasSettings
+        HasBackupSettings = $hasBackupSettings
+        ActiveSave = $activeSave
+        BackupActiveSave = $backupActiveSave
+    }
 }
 
 function Get-SaveMigrationInventory {
@@ -835,6 +851,8 @@ function Get-SaveMigrationInventory {
         FileCount = $files.Count
         ByteCount = $byteCount
         ActiveSave = $settings.ActiveSave
+        BackupActiveSave = $settings.BackupActiveSave
+        HasBackupSettings = $settings.HasBackupSettings
         ProgressionBytes = $progressionBytes
         UnlockBytes = $unlockBytes
     }
@@ -883,9 +901,14 @@ function Copy-QuestSaveData {
     Write-Log ("      Found {0} save-related file(s), {1:N2} MB." -f $inventory.FileCount, $sizeMb) 'Green'
     Write-Log ("      Decoded progression: {0:N0} bytes; unlocks: {1:N0} bytes." -f $inventory.ProgressionBytes, $inventory.UnlockBytes)
     if ($inventory.ActiveSave) {
-        Write-Log "      Original settings select: $($inventory.ActiveSave)" 'Green'
+        Write-Log "      settings.json selects: $($inventory.ActiveSave)" 'Green'
     } else {
         Write-Log '      No active_save_game pointer was found in settings.json.' 'Yellow'
+    }
+    if ($inventory.BackupActiveSave) {
+        Write-Log "      settings.backup.json selects: $($inventory.BackupActiveSave)" 'Green'
+    } elseif ($inventory.HasBackupSettings) {
+        Write-Log '      settings.backup.json has no active_save_game pointer.' 'Yellow'
     }
 
     $df = Invoke-Native $script:Adb @('-s', $Serial, 'shell', 'df -Pk /sdcard')
@@ -956,10 +979,10 @@ function Copy-QuestSaveData {
             }
         }
 
-        if ($inventory.ActiveSave) {
-            $activeRemote = "$targetFiles/Saves/$($inventory.ActiveSave)"
+        foreach ($selectedSave in @($inventory.ActiveSave, $inventory.BackupActiveSave) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }) {
+            $activeRemote = "$targetFiles/Saves/$selectedSave"
             $activeCheck = Invoke-Native $script:Adb @('-s', $Serial, 'shell', "test -f $(ConvertTo-ShellArg $activeRemote)")
-            if ($activeCheck.Code -ne 0) { throw "The migrated active save is missing: $($inventory.ActiveSave)" }
+            if ($activeCheck.Code -ne 0) { throw "The migrated save referenced by settings is missing: $selectedSave" }
         }
     } catch {
         Write-Log '      Save migration failed. Restoring the renamed app data from its backup.' 'Red'
