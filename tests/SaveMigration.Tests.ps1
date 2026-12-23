@@ -56,7 +56,7 @@ try {
     Assert-True 'Backup settings presence is reported' $settings.HasBackupSettings
     $inventory = Get-SaveMigrationInventory -LocalFilesRoot $tempRoot
     Assert-True 'Inventory includes the Saves folder and recognized settings files' ($inventory.Items.Count -eq 4)
-    Assert-True 'Inventory includes the expected save and settings files' ($inventory.FileCount -eq 4)
+    Assert-True 'Inventory includes both save files and recognized settings files' ($inventory.FileCount -eq 5)
     Assert-True 'Progression Base64 is decoded and counted without modification' ($inventory.ProgressionBytes -eq 32)
     Assert-True 'Unlock Base64 is decoded and counted without modification' ($inventory.UnlockBytes -eq 32)
     Assert-True 'Active save file is present in the migration inventory' ($inventory.ActiveSave -eq $saveName)
@@ -83,8 +83,6 @@ try {
     Remove-Item -LiteralPath (Join-Path $tempRoot 'settings.backup.json')
     $withoutBackup = Test-SaveMigrationSettings -LocalFilesRoot $tempRoot
     Assert-True 'Missing backup settings are allowed' (-not $withoutBackup.HasBackupSettings -and $null -eq $withoutBackup.BackupActiveSave)
-    Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Value ('{"active_save_game":"' + $backupSaveName + '"}') -Encoding UTF8
-
     @'
 {"active_save_game":"save_backup_fixture.save.json"}
 '@ | Set-Content -LiteralPath (Join-Path $tempRoot 'settings.backup.json') -Encoding UTF8
