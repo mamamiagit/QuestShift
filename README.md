@@ -1,5 +1,3 @@
-<div align="center">
-
 # QuestShift
 
 **Rename Meta Quest APK package IDs, rebuild and sign APKs, transfer OBBs, and optionally migrate supported saves.**
