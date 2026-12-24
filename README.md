@@ -6,6 +6,9 @@
 
 [![Latest release](https://img.shields.io/github/v/release/mamamiagit/QuestShift?display_name=tag&sort=semver)](https://github.com/mamamiagit/QuestShift/releases/latest)
 [![License](https://img.shields.io/github/license/mamamiagit/QuestShift)](LICENSE)
+[![PowerShell validation](https://github.com/mamamiagit/QuestShift/actions/workflows/powershell-validation.yml/badge.svg?branch=main)](https://github.com/mamamiagit/QuestShift/actions/workflows/powershell-validation.yml)
+[![Windows APK integration](https://github.com/mamamiagit/QuestShift/actions/workflows/windows-apk-integration.yml/badge.svg?branch=main)](https://github.com/mamamiagit/QuestShift/actions/workflows/windows-apk-integration.yml)
+[![GitHub stars](https://img.shields.io/github/stars/mamamiagit/QuestShift?style=flat)](https://github.com/mamamiagit/QuestShift/stargazers)
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?logo=powershell&logoColor=white)](https://learn.microsoft.com/powershell/)
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](https://github.com/mamamiagit/QuestShift)
 
